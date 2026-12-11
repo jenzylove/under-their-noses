@@ -398,12 +398,13 @@ export class Performance {
 
   private caught(i: number) {
     const w = this.w;
+    if (this.state === 'done') return;
     sfx.caught();
     const row = w.sim.people[i].seat.row;
     this.onToast(row !== undefined ? `Row ${row + 1} saw that.` : 'Someone saw that.', 'bad');
     w.shake = 0.6;
     this.log.push({ t: this.t, ev: 'catch', data: i });
-    if (w.sim.caughtThisTrick >= 3 && this.state !== 'done') this.heckle();
+    if (w.sim.caughtThisTrick >= 3) this.heckle();
   }
 
   private heckle() {
@@ -417,6 +418,7 @@ export class Performance {
       }
     });
     this.heckler = best;
+    w.sim.secretLive = false;
     w.audience.hecklers.add(best);
     this.action = null;
     this.state = 'done';

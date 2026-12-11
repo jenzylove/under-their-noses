@@ -99,7 +99,7 @@ canvas#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: blo
 .letterbox.on::before, .letterbox.on::after { height: 8vh; }
 
 /* ---------- the replay booth ---------- */
-body.replaying #ui .trick, body.replaying #ui .house, body.replaying #ui .prompt, body.replaying #ui .secret, body.replaying #ui .subs { opacity: 0; transition: opacity 0.3s; }
+body.replaying #ui .trick, body.replaying #ui .house, body.replaying #ui .prompt, body.replaying #ui .secret, body.replaying #ui .subs, body.replaying #ui .toasts { opacity: 0; transition: opacity 0.3s; }
 .replay { position: absolute; inset: 0; opacity: 0; transition: opacity 0.35s; }
 .replay.on { opacity: 1; }
 .replay:not(.on) * { pointer-events: none !important; }

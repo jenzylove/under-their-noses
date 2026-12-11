@@ -244,7 +244,7 @@ export class GazeSim {
       } else {
         p.suspicion = Math.max(0, p.suspicion - (p.type === 'kid' ? 0.9 : 0.3) * dt);
       }
-      if (!wasCaught && p.suspicion >= CATCH_AT) {
+      if (!wasCaught && p.suspicion >= CATCH_AT && this.secretLive) {
         p.caught = true;
         caughtNow++;
         this.caughtThisTrick++;

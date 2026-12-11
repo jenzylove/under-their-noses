@@ -131,12 +131,23 @@ export class Recorder {
         open.end = e.t;
         ev.push(open);
         open = null;
-      } else if (e.ev === 'secret-abort') open = null;
+      } else if (e.ev === 'secret-abort' && open) {
+        // a move that was let go still happened, and is worth circling
+        open.end = e.t;
+        ev.push(open);
+        open = null;
+      }
       else if (e.ev === 'catch') ev.push({ t: e.t, kind: 'catch', who: e.data as number });
       else if (e.ev === 'reveal') ev.push({ t: e.t, kind: 'reveal' });
       else if (e.ev === 'heckle') ev.push({ t: e.t, kind: 'heckle', who: e.data as number });
       else if (e.ev === 'judge') ev.push({ t: e.t, kind: 'judge', who: (e.data as { landed: boolean })?.landed ? 1 : 0 });
     }
+    // a move cut short by the heckle
+    if (open) {
+      open.end = ev.find((x) => x.kind === 'heckle')?.t ?? this.duration;
+      ev.push(open);
+    }
+    ev.sort((a, b) => a.t - b.t);
     // the perf clock and the recorder clock start together
     this.events = ev;
   }
@@ -167,7 +178,7 @@ export class ReplayPlayer {
   constructor(public w: World, public rec: Recorder) {
     this.camera.layers.enable(BODY_LAYER);
     this.ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.1, 0.112, 64),
+      new THREE.RingGeometry(0.056, 0.0625, 64),
       new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0, depthTest: false, side: THREE.DoubleSide, toneMapped: false }),
     );
     this.ring.renderOrder = 10;
@@ -361,8 +372,8 @@ export class ReplayPlayer {
     } else {
       // a slow, low dolly from house left, closing in on the hands
       const tt = this.t;
-      const base = new THREE.Vector3(-1.25 + tt * 0.02, 1.32, -1.95 + tt * 0.025);
-      const focus = mv ? w.sim.secretPoint ?? new THREE.Vector3(-0.1, 1.1, -0.3) : new THREE.Vector3(-0.02, 1.18, -0.28);
+      const base = new THREE.Vector3(-1.12 + tt * 0.018, 1.12 - tt * 0.004, -1.7 + tt * 0.022);
+      const focus = mv ? new THREE.Vector3(-0.1, 1.0, -0.3) : new THREE.Vector3(0.0, 1.02, -0.3);
       if (mv) {
         const sp = this.ring.position;
         focus.copy(sp);
@@ -373,7 +384,7 @@ export class ReplayPlayer {
       }
       cam.position.lerp(base, 1 - Math.exp(-2 * dt));
       this.camFocus.lerp(focus, 1 - Math.exp(-(mv ? 4 : 1.5) * dt));
-      const fovT = mv ? 24 : 34;
+      const fovT = mv ? 22 : 31;
       cam.fov = damp(cam.fov, fovT, 3, dt);
       cam.updateProjectionMatrix();
       cam.lookAt(this.camFocus);
