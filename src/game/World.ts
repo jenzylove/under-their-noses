@@ -1,0 +1,317 @@
+import * as THREE from 'three';
+import { Theatre, TABLE_POS, TABLE_TOP } from '../render/Theatre';
+import { Magician, ORIENT, OrientName } from '../render/Magician';
+import { AudienceView } from '../render/Audience';
+import { GazeSim, Target } from '../sim/Gaze';
+import { Venue } from './venues';
+import { gold, makeProp, PropKind } from '../render/Props';
+import { PoseName } from '../render/Hand';
+import { clamp, damp, noise1, smooth } from '../util';
+
+export type HolderType = 'show' | 'secret' | 'spot' | 'pocket' | 'hidden' | 'inside' | 'free';
+export interface Holder {
+  type: HolderType;
+  /** spot name, or the object id it is inside */
+  ref?: string;
+}
+
+export interface StageObject {
+  id: string;
+  kind: PropKind;
+  mesh: THREE.Object3D;
+  holder: Holder;
+  /** extra local offset/rotation when resting on a spot */
+  restRot: THREE.Euler;
+  restOffset: THREE.Vector3;
+  heldRot: THREE.Euler;
+  visible: boolean;
+  bright: boolean;
+  /** set by tricks: flash/sound events make it eye-catching */
+  flashAge: number;
+  soundAge: number;
+  lastPos: THREE.Vector3;
+  speed: number;
+  /** containers (cup, wallet, lemon) can be lifted/opened */
+  open: number;
+  openTarget: number;
+}
+
+/** named places on the close-up mat */
+export const SPOTS: Record<string, THREE.Vector3> = {
+  left: new THREE.Vector3(-0.27, TABLE_TOP + 0.005, -0.42),
+  mid: new THREE.Vector3(0.0, TABLE_TOP + 0.005, -0.44),
+  right: new THREE.Vector3(0.27, TABLE_TOP + 0.005, -0.42),
+  front: new THREE.Vector3(0.05, TABLE_TOP + 0.005, -0.56),
+  back: new THREE.Vector3(-0.05, TABLE_TOP + 0.005, -0.24),
+};
+export const POCKET = new THREE.Vector3(-0.27, 0.98, 0.16);
+export const SERVANTE = new THREE.Vector3(-0.36, 0.86, -0.1);
+
+/** the secret hand's resting place: relaxed by the left hip, partly behind the table */
+export const SECRET_HOME = new THREE.Vector3(-0.26, 1.03, -0.26);
+
+export class World {
+  scene = new THREE.Scene();
+  theatre: Theatre;
+  magician: Magician;
+  sim: GazeSim;
+  audience: AudienceView;
+  objects = new Map<string, StageObject>();
+  camera: THREE.PerspectiveCamera;
+  /** an over-the-shoulder camera with a slow sway, pushes in on reveals */
+  camBase = new THREE.Vector3(0.04, 1.98, 0.5);
+  camLook = new THREE.Vector3(0.0, 0.66, -1.5);
+  push = 0;
+  pushTarget = 0;
+  shake = 0;
+  t = 0;
+  talking = 0;
+  /** smoothed hand speeds (m/s) the audience reacts to */
+  showSpeed = 0;
+  secretSpeed = 0;
+  talkPower = 1;
+  /** temporary attention magnets (dove, bang, spotlight, assistant) */
+  extraTargets: Target[] = [];
+  flashAge = { show: 9, secret: 9, face: 9 };
+  soundAge = { show: 9 };
+  targets: Target[] = [];
+  /** cursor-driven target for the show hand */
+  showAim = new THREE.Vector3(0.18, 1.18, -0.3);
+  showOrient: OrientName = 'rest';
+  showPose: PoseName = 'relax';
+  constructor(public venue: Venue) {
+    this.scene.background = new THREE.Color(0x020102);
+    this.scene.fog = new THREE.FogExp2(0x030203, 0.018);
+    this.theatre = new Theatre(venue, gold());
+    this.scene.add(this.theatre.group);
+    this.magician = new Magician();
+    this.magician.attach(this.scene);
+    this.sim = new GazeSim(venue.seats, venue.id.length * 13);
+    this.audience = new AudienceView(this.sim, venue.curtain);
+    this.scene.add(this.audience.group);
+    this.camera = new THREE.PerspectiveCamera(52, 16 / 9, 0.05, 80);
+    this.camera.position.copy(this.camBase);
+    this.camera.lookAt(this.camLook);
+
+    this.magician.show.target.copy(this.showAim);
+    this.magician.show.orientTarget.copy(ORIENT.rest);
+    this.magician.secret.target.copy(SECRET_HOME);
+    this.magician.secret.orientTarget.copy(ORIENT.rest);
+    this.magician.snap();
+  }
+
+  addObject(id: string, kind: PropKind, holder: Holder, opts: { rank?: string; suit?: '♠' | '♥' | '♦' | '♣'; color?: number; bright?: boolean; restRot?: THREE.Euler; heldRot?: THREE.Euler; restOffset?: THREE.Vector3 } = {}) {
+    const mesh = makeProp(kind, opts);
+    this.scene.add(mesh);
+    const o: StageObject = {
+      id,
+      kind,
+      mesh,
+      holder,
+      restRot: opts.restRot ?? defaultRest(kind),
+      restOffset: opts.restOffset ?? new THREE.Vector3(),
+      heldRot: opts.heldRot ?? defaultHeld(kind),
+      visible: true,
+      bright: opts.bright ?? (kind === 'coin' || kind === 'ring' || kind === 'ringKey' || kind === 'zombie'),
+      flashAge: 9,
+      soundAge: 9,
+      lastPos: new THREE.Vector3(),
+      speed: 0,
+      open: 0,
+      openTarget: 0,
+    };
+    this.objects.set(id, o);
+    this.placeObject(o, 1, 0);
+    return o;
+  }
+
+  clearObjects() {
+    for (const o of this.objects.values()) this.scene.remove(o.mesh);
+    this.objects.clear();
+  }
+
+  anchorOf(h: Holder, out = new THREE.Vector3()): THREE.Vector3 {
+    switch (h.type) {
+      case 'show':
+        return this.magician.show.gripWorld(out);
+      case 'secret':
+        return this.magician.secret.gripWorld(out);
+      case 'pocket':
+        return out.copy(POCKET);
+      case 'spot':
+        return out.copy(SPOTS[h.ref!] ?? TABLE_POS);
+      case 'inside': {
+        const o = this.objects.get(h.ref!);
+        return o ? out.copy(o.mesh.position) : out.copy(TABLE_POS);
+      }
+      default:
+        return out.copy(POCKET);
+    }
+  }
+
+  /** where a reference points: 'show', 'secret', 'face', 'pocket', 'servante', a spot, or an object id */
+  locate(ref: string, out = new THREE.Vector3()): THREE.Vector3 {
+    if (ref === 'show') return this.magician.show.gripWorld(out);
+    if (ref === 'secret') return this.magician.secret.gripWorld(out);
+    if (ref === 'face') return this.magician.facePos(out);
+    if (ref === 'pocket') return out.copy(POCKET);
+    if (ref === 'servante') return out.copy(SERVANTE);
+    if (SPOTS[ref]) return out.copy(SPOTS[ref]);
+    const o = this.objects.get(ref);
+    if (o) return out.copy(o.mesh.position);
+    return out.copy(TABLE_POS);
+  }
+
+  private placeObject(o: StageObject, k: number, dt: number) {
+    const h = o.holder;
+    const m = o.mesh;
+    const target = this.anchorOf(h, new THREE.Vector3());
+    let q = new THREE.Quaternion();
+    if (h.type === 'show' || h.type === 'secret') {
+      const rig = h.type === 'show' ? this.magician.show : this.magician.secret;
+      q.copy(rig.glove.root.quaternion).multiply(new THREE.Quaternion().setFromEuler(o.heldRot));
+    } else {
+      q.setFromEuler(o.restRot);
+      target.add(o.restOffset);
+      // containers lift when opened (cups rise, wallets open their lid)
+      if (o.kind === 'cup') target.y += smooth(o.open) * 0.13;
+    }
+    m.position.lerp(target, k);
+    m.quaternion.slerp(q, k);
+    const hidden = h.type === 'pocket' || h.type === 'hidden' || h.type === 'inside';
+    m.visible = o.visible && !hidden;
+    if (dt > 0) {
+      const v = o.lastPos.lengthSq() === 0 ? 0 : m.position.distanceTo(o.lastPos) / dt;
+      o.speed += (Math.min(v, 6) - o.speed) * (1 - Math.exp(-dt / 0.12));
+      o.lastPos.copy(m.position);
+    }
+    if (o.kind === 'wallet') {
+      const lid = m.getObjectByName('lid');
+      if (lid) lid.rotation.x = -smooth(o.open) * 2.2;
+    }
+    if (o.kind === 'cup' && h.type === 'show') {
+      // a cup in the hand is held mouth-down at the fingertips
+      m.quaternion.copy(new THREE.Quaternion());
+    }
+  }
+
+  flashObject(id: string) {
+    const o = this.objects.get(id);
+    if (o) o.flashAge = 0;
+  }
+
+  buildTargets(): Target[] {
+    const T: Target[] = [];
+    const show = this.magician.show;
+    const secret = this.magician.secret;
+    const showSpeed = this.showSpeed;
+    const secretSpeed = this.secretSpeed;
+    T.push({ id: 'show', pos: show.gripWorld(new THREE.Vector3()), speed: showSpeed, flashAge: this.flashAge.show, soundAge: this.soundAge.show, bright: this.heldBright('show'), hands: false });
+    T.push({
+      id: 'secret',
+      pos: secret.gripWorld(new THREE.Vector3()),
+      speed: secretSpeed,
+      motionGain: 0.35,
+      flashAge: 9,
+      soundAge: 9,
+      stillHand: secretSpeed < 0.12 || showSpeed > secretSpeed * 2,
+      secretHand: true,
+    });
+    T.push({ id: 'face', pos: this.magician.facePos(new THREE.Vector3()), speed: 0, flashAge: 9, soundAge: 9, face: true, talk: this.talking > 0 ? this.talkPower : 0 });
+    // cameras aim between the hands
+    const mid = show.gripWorld(new THREE.Vector3()).add(secret.gripWorld(new THREE.Vector3())).multiplyScalar(0.5);
+    T.push({ id: 'hands', pos: mid, speed: 0, flashAge: 9, soundAge: 9, hands: true, base: -5 });
+    for (const o of this.objects.values()) {
+      if (o.holder.type === 'show' || o.holder.type === 'secret' || !o.mesh.visible) continue;
+      T.push({ id: o.id, pos: o.mesh.position.clone(), speed: o.speed, flashAge: o.flashAge, soundAge: o.soundAge, bright: o.bright, base: 0.12 });
+    }
+    T.push(...this.extraTargets);
+    this.targets = T;
+    return T;
+  }
+
+  heldBright(h: 'show' | 'secret') {
+    for (const o of this.objects.values()) if (o.holder.type === h && o.bright) return true;
+    return false;
+  }
+
+  /** the object currently in a holder, if any */
+  held(h: 'show' | 'secret'): StageObject | null {
+    for (const o of this.objects.values()) if (o.holder.type === h) return o;
+    return null;
+  }
+
+  update(dt: number) {
+    this.t += dt;
+    this.talking = Math.max(0, this.talking - dt);
+    {
+      const k = 1 - Math.exp(-dt / 0.12);
+      this.showSpeed += (Math.min(6, this.magician.show.velocity.length()) - this.showSpeed) * k;
+      this.secretSpeed += (Math.min(6, this.magician.secret.velocity.length()) - this.secretSpeed) * k;
+    }
+    this.flashAge.show += dt;
+    this.flashAge.secret += dt;
+    this.soundAge.show += dt;
+    for (const e of this.extraTargets) {
+      e.flashAge += dt;
+      e.soundAge += dt;
+    }
+    const m = this.magician;
+    m.show.target.copy(this.showAim);
+    m.show.orientTarget.copy(ORIENT[this.showOrient]);
+    m.show.glove.setPose(this.showPose);
+    m.update(dt, this.talking > 0);
+    for (const o of this.objects.values()) {
+      o.flashAge += dt;
+      o.soundAge += dt;
+      o.open = damp(o.open, o.openTarget, 7, dt);
+      this.placeObject(o, 1 - Math.exp(-26 * dt), dt);
+    }
+    // ---- camera: weighted sway, push in on reveals ----
+    this.push = damp(this.push, this.pushTarget, 2.2, dt);
+    this.shake = Math.max(0, this.shake - dt * 2);
+    const sway = new THREE.Vector3(noise1(this.t * 0.16, 1) * 0.035, noise1(this.t * 0.13, 2) * 0.02, 0);
+    const pushVec = new THREE.Vector3().subVectors(m.show.gripWorld(new THREE.Vector3()), this.camBase).multiplyScalar(0.22 * this.push);
+    this.camera.position.copy(this.camBase).add(sway).add(pushVec);
+    const look = this.camLook.clone().lerp(m.show.gripWorld(new THREE.Vector3()).add(new THREE.Vector3(0, 0.15, -1.5)), 0.25 + 0.2 * this.push);
+    look.x += noise1(this.t * 0.9, 7) * this.shake * 0.05;
+    look.y += noise1(this.t * 1.1, 8) * this.shake * 0.05;
+    this.camera.lookAt(look);
+    this.theatre.update(dt);
+    // where the hands are, so the beams that matter are shown
+    this.audience.focus = [m.show.gripWorld(new THREE.Vector3()), m.secret.gripWorld(new THREE.Vector3()), m.facePos(new THREE.Vector3())];
+    this.audience.update(dt);
+    void clamp;
+  }
+}
+
+function defaultRest(kind: PropKind) {
+  switch (kind) {
+    case 'coin':
+      return new THREE.Euler(-Math.PI / 2, 0, 0);
+    case 'card':
+      return new THREE.Euler(-Math.PI / 2, 0, 0.1);
+    case 'paper':
+      return new THREE.Euler(-Math.PI / 2, 0, 0.05);
+    case 'ring':
+    case 'ringKey':
+      return new THREE.Euler(-Math.PI / 2, 0, 0);
+    case 'wand':
+      return new THREE.Euler(0, 0.4, Math.PI / 2);
+    default:
+      return new THREE.Euler(0, 0, 0);
+  }
+}
+function defaultHeld(kind: PropKind) {
+  switch (kind) {
+    case 'coin':
+      return new THREE.Euler(0, 0.3, 0);
+    case 'card':
+      return new THREE.Euler(0, 0, 0);
+    case 'ring':
+    case 'ringKey':
+      return new THREE.Euler(0, 0, 0);
+    default:
+      return new THREE.Euler(0, 0, 0);
+  }
+}

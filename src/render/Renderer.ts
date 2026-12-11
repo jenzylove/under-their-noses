@@ -1,0 +1,77 @@
+import * as THREE from 'three';
+import {
+  EffectComposer,
+  RenderPass,
+  EffectPass,
+  BloomEffect,
+  VignetteEffect,
+  NoiseEffect,
+  SMAAEffect,
+  ToneMappingEffect,
+  ToneMappingMode,
+  BlendFunction,
+  ChromaticAberrationEffect,
+} from 'postprocessing';
+
+export type Quality = 'high' | 'medium' | 'low';
+
+export class Renderer {
+  renderer: THREE.WebGLRenderer;
+  composer: EffectComposer;
+  renderPass: RenderPass;
+  bloom: BloomEffect;
+  vignette: VignetteEffect;
+  private quality: Quality = 'high';
+  constructor(public canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, depth: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.NoToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.composer = new EffectComposer(this.renderer, { frameBufferType: THREE.HalfFloatType });
+    this.renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
+    this.composer.addPass(this.renderPass);
+    this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.62, luminanceSmoothing: 0.25, intensity: 1.35, radius: 0.72 });
+    this.vignette = new VignetteEffect({ offset: 0.28, darkness: 0.78 });
+    const noise = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: false });
+    noise.blendMode.opacity.value = 0.11;
+    const ca = new ChromaticAberrationEffect({ offset: new THREE.Vector2(0.0006, 0.0004), radialModulation: true, modulationOffset: 0.4 });
+    const tone = new ToneMappingEffect({ mode: ToneMappingMode.AGX });
+    const smaa = new SMAAEffect();
+    this.composer.addPass(new EffectPass(undefined as unknown as THREE.Camera, this.bloom));
+    this.composer.addPass(new EffectPass(undefined as unknown as THREE.Camera, ca, tone, this.vignette));
+    this.composer.addPass(new EffectPass(undefined as unknown as THREE.Camera, smaa, noise));
+    this.setQuality(pickQuality());
+  }
+
+  setQuality(q: Quality) {
+    this.quality = q;
+    const dpr = Math.min(window.devicePixelRatio || 1, q === 'high' ? 1.5 : q === 'medium' ? 1.0 : 0.75);
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.shadowMap.enabled = q !== 'low';
+    this.resize();
+  }
+  get q() {
+    return this.quality;
+  }
+
+  resize() {
+    const w = window.innerWidth,
+      h = window.innerHeight;
+    this.renderer.setSize(w, h, false);
+    this.composer.setSize(w, h, false);
+  }
+
+  render(scene: THREE.Scene, camera: THREE.Camera, dt: number) {
+    this.renderPass.mainScene = scene;
+    this.renderPass.mainCamera = camera;
+    for (const p of this.composer.passes) p.mainCamera = camera;
+    this.composer.render(dt);
+  }
+}
+
+function pickQuality(): Quality {
+  const q = new URLSearchParams(location.search).get('q');
+  if (q === 'low' || q === 'medium' || q === 'high') return q;
+  return 'high';
+}
