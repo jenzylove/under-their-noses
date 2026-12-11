@@ -31,7 +31,7 @@ export interface Target {
 }
 
 export const CATCH_AT = 0.6;
-export const CONE_HALF = 5 * DEG; // a 10 degree cone of attention
+export const CONE_HALF = 4 * DEG; // an 8 degree cone of attention
 
 export interface Person {
   seat: Seat;
@@ -59,6 +59,18 @@ export interface Person {
 }
 
 const _d = new THREE.Vector3();
+/** the most a distant gaze resolves, in metres across its focus */
+export const SPOT_MAX = 0.3;
+/** suspicion gained per second with a secret move inside the gaze */
+export const SUSPICION_RATE = 1.5;
+const _r = new THREE.Vector3();
+function seesPoint(eye: THREE.Vector3, dir: THREE.Vector3, pt: THREE.Vector3, half: number, cap: number) {
+  _r.copy(pt).sub(eye);
+  const along = _r.dot(dir);
+  if (along <= 0) return false;
+  const off = Math.sqrt(Math.max(0, _r.lengthSq() - along * along));
+  return off < Math.min(Math.tan(half) * along, cap);
+}
 const _q = new THREE.Quaternion();
 
 export class GazeSim {
@@ -74,6 +86,8 @@ export class GazeSim {
   setupIds = new Set<string>();
   setupActive = false;
   caughtThisTrick = 0;
+  /** catches only count while a trick is live */
+  secretLive = true;
   onCatch: ((p: Person, i: number) => void) | null = null;
 
   constructor(seats: Seat[], seed = 1) {
@@ -132,10 +146,10 @@ export class GazeSim {
     s += Math.min(1, ang / 5.5) * (t.motionGain ?? 1);
     if (t.flashAge < 0.5) s += 0.8;
     if (t.soundAge < 0.4) s += 1.2;
-    if (t.face && t.talk) s += ty === 'rival' ? 0 : 0.6 * t.talk;
+    if (t.face && t.talk) s += ty === 'rival' ? 0 : ty === 'sceptic' ? 0.2 * t.talk : 0.6 * t.talk;
     if (p.target === t.id) s += 0.5 * this.watchfulness;
     if (ty === 'kid' && t.bright) s += 0.4;
-    if (ty === 'sceptic' && t.stillHand) s += 0.5;
+    if (ty === 'sceptic' && t.stillHand) s += 0.9;
     if (ty === 'rival' && t.secretHand) s += 0.8;
     // people behind the magician see his back: the still hand is plainer to them
     if (t.stillHand && p.seat.head.z > 0.0) s += 0.3;
@@ -172,6 +186,12 @@ export class GazeSim {
       }
       // reaction delay: a new stimulus starts a reaction window; when it closes the
       // eyes go to whatever is most interesting at that moment
+      // sceptics check your face every few seconds: that's the window
+      if (p.type === 'sceptic') {
+        p.wanderT -= dt;
+        if (p.wanderT < -(2.2 + this.R() * 1.6)) p.wanderT = 0.8 + this.R() * 0.5;
+        if (p.wanderT > 0 && byId.has('face')) best = 'face';
+      }
       if (best !== p.target) {
         if (p.pending === '') {
           p.pending = best;
@@ -210,16 +230,16 @@ export class GazeSim {
 
       // ---- the secret move ----
       let inCone = false;
-      if (secret) {
-        _d.copy(secret).sub(p.eye).normalize();
+      if (secret && this.secretLive) {
         const half = p.type === 'camera' ? 9 * DEG : p.type === 'filmer' ? 6 * DEG : CONE_HALF;
-        const cosH = Math.cos(half);
-        if (_d.dot(p.dir) > cosH) inCone = true;
-        else if (p.type === 'filmer') for (const h of p.history) if (_d.dot(h) > cosH) inCone = true;
+        // the cone widens with distance, but a far-off eye only resolves a spot so big
+        const cap = p.type === 'camera' ? 0.5 : p.type === 'filmer' ? 0.36 : SPOT_MAX;
+        inCone = seesPoint(p.eye, p.dir, secret, half, cap);
+        if (!inCone && p.type === 'filmer') for (const h of p.history) if (seesPoint(p.eye, h, secret, half, cap)) inCone = true;
       }
       const wasCaught = p.caught;
       if (inCone) {
-        const rate = (p.type === 'kid' ? 1.3 : 1) * this.watchfulness;
+        const rate = SUSPICION_RATE * (p.type === 'kid' ? 1.3 : 1) * this.watchfulness;
         p.suspicion += rate * dt;
       } else {
         p.suspicion = Math.max(0, p.suspicion - (p.type === 'kid' ? 0.9 : 0.3) * dt);

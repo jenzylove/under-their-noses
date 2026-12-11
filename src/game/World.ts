@@ -175,10 +175,20 @@ export class World {
       target.add(o.restOffset);
       // containers lift when opened (cups rise, wallets open their lid)
       if (o.kind === 'cup') target.y += smooth(o.open) * 0.13;
+      // something inside an opened container shows itself
+      if (h.type === 'inside') {
+        const c = this.objects.get(h.ref!);
+        if (c) {
+          target.copy(c.mesh.position);
+          if (c.kind === 'cup') target.y = c.mesh.position.y - smooth(c.open) * 0.13 + 0.02;
+          else target.y += 0.012 + smooth(c.open) * 0.05;
+        }
+      }
     }
     m.position.lerp(target, k);
     m.quaternion.slerp(q, k);
-    const hidden = h.type === 'pocket' || h.type === 'hidden' || h.type === 'inside';
+    const inOpen = h.type === 'inside' && (this.objects.get(h.ref!)?.open ?? 0) > 0.35;
+    const hidden = h.type === 'pocket' || h.type === 'hidden' || (h.type === 'inside' && !inOpen);
     m.visible = o.visible && !hidden;
     if (dt > 0) {
       const v = o.lastPos.lengthSq() === 0 ? 0 : m.position.distanceTo(o.lastPos) / dt;
@@ -278,6 +288,9 @@ export class World {
     look.y += noise1(this.t * 1.1, 8) * this.shake * 0.05;
     this.camera.lookAt(look);
     this.theatre.update(dt);
+    // no gaze through a closed curtain
+    const c = this.theatre.curtain;
+    this.audience.beamMaster = c ? smooth(clamp((c.open - 0.55) / 0.45, 0, 1)) : 1;
     // where the hands are, so the beams that matter are shown
     this.audience.focus = [m.show.gripWorld(new THREE.Vector3()), m.secret.gripWorld(new THREE.Vector3()), m.facePos(new THREE.Vector3())];
     this.audience.update(dt);

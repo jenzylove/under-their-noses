@@ -85,7 +85,7 @@ export class Magician {
   constructor() {
     const glove = new THREE.MeshPhysicalMaterial({ color: 0xf3efe6, roughness: 0.78, sheen: 0.7, sheenColor: new THREE.Color(0xffffff), sheenRoughness: 0.6 });
     const seam = new THREE.MeshStandardMaterial({ color: 0x9a9286, roughness: 0.9 });
-    const tux = new THREE.MeshPhysicalMaterial({ color: 0x08080b, roughness: 0.62, sheen: 0.18, sheenColor: new THREE.Color(0x1a1a2a), sheenRoughness: 0.6 });
+    const tux = new THREE.MeshPhysicalMaterial({ color: 0x040406, roughness: 0.8, sheen: 0.12, sheenColor: new THREE.Color(0x202036), sheenRoughness: 0.7 });
     const satin = new THREE.MeshPhysicalMaterial({ color: 0x07070a, roughness: 0.25, clearcoat: 0.6 });
     const shirt = new THREE.MeshStandardMaterial({ color: 0xece8e0, roughness: 0.6 });
     const skin = new THREE.MeshPhysicalMaterial({ color: 0x8a5a40, roughness: 0.55, sheen: 0.3, sheenColor: new THREE.Color(0xff9a7a) });

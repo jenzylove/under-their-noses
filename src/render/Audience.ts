@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { GazeSim, Person } from '../sim/Gaze';
+import { SPOT_MAX, CONE_HALF, GazeSim, Person } from '../sim/Gaze';
 import { CrowdType } from '../game/venues';
 import { rng, clamp } from '../util';
 
@@ -56,6 +56,12 @@ export class AudienceView {
   private headPitch: Float32Array;
   private bob: Float32Array;
   showAll = false;
+  /** eye colors follow each person's type (call after a type changes) */
+  refreshColors() {
+    const n = this.sim.people.length;
+    for (let i = 0; i < n * 2; i++) this.eyes.setColorAt(i, TYPE_COLOR[this.sim.people[i >> 1].type].clone().multiplyScalar(1.6));
+    this.eyes.instanceColor!.needsUpdate = true;
+  }
   /** 0..1, heads bounce when applauding */
   applause = 0;
   private t = 0;
@@ -106,8 +112,7 @@ export class AudienceView {
 
     // eyes: two tiny points of light each
     this.eyes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.011, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), n * 2);
-    for (let i = 0; i < n * 2; i++) this.eyes.setColorAt(i, TYPE_COLOR[sim.people[i >> 1].type].clone().multiplyScalar(1.6));
-    this.eyes.instanceColor!.needsUpdate = true;
+    this.refreshColors();
 
     // phones held up by filmers
     const filmers = sim.people.filter((p) => p.type === 'filmer' || p.type === 'camera').length;
@@ -264,7 +269,7 @@ export class AudienceView {
       const inten = (base + special + p.heat * 0.6) * this.beamMaster;
       col.copy(TYPE_COLOR[p.type]).lerp(HOT, p.heat);
       this.bColor.setXYZ(i, col.r, col.g, col.b);
-      const endR = Math.tan(5 * (Math.PI / 180)) * distToStage * 0.42;
+      const endR = Math.min(Math.tan(CONE_HALF) * distToStage, SPOT_MAX) * 0.5;
       this.bParams.setX(i, inten);
       this.bParams.setY(i, endR);
       this.bParams.setW(i, p.heat);

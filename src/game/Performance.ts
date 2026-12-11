@@ -1,0 +1,459 @@
+import * as THREE from 'three';
+import { World, SECRET_HOME, POCKET, SERVANTE, SPOTS, StageObject } from './World';
+import { TrickDef, SecretKey, Beat } from './Tricks';
+import { ORIENT } from '../render/Magician';
+import { CATCH_AT } from '../sim/Gaze';
+import { sfx } from '../audio/Sfx';
+import { smooth, clamp } from '../util';
+
+const DUR: Record<SecretKey, number> = { A: 0.6, S: 0.9, D: 0.5 };
+const CONTAINERS = new Set(['cup', 'wallet', 'lemon']);
+
+export interface SecretAction {
+  key: SecretKey;
+  fill: number;
+  dur: number;
+  obj: string;
+  /** where the hand goes */
+  dest: () => THREE.Vector3;
+  into?: string;
+}
+
+export type PerfResult = {
+  landed: boolean;
+  amazed: number;
+  size: number;
+  share: number;
+  caught: number;
+  reason: 'landed' | 'flat' | 'fumble' | 'heckled';
+  pay: number;
+};
+
+/** A trick in progress: input, the secret hand, scoring and the reveal. */
+export class Performance {
+  t = 0;
+  moved = 0;
+  flashes = 0;
+  talks = 0;
+  revealed = false;
+  state: 'setup' | 'revealing' | 'done' = 'setup';
+  beat = 0;
+  action: SecretAction | null = null;
+  /** the hand returns home after an action */
+  private returnT = 0;
+  patterCool = 0;
+  patterPower = 1;
+  presentT = 0;
+  flourishT = 0;
+  revealT = 0;
+  revealTarget = '';
+  private revealSeen: Float32Array;
+  hitstop = 0;
+  result: PerfResult | null = null;
+  heckler = -1;
+  /** a secret move has been completed: set-up watching stops counting */
+  secretDone = false;
+  private lastShow = new THREE.Vector3();
+  private thumpT = 0;
+  /** events for the HUD: toasts, subtitles */
+  onToast: (msg: string, kind?: 'warn' | 'good' | 'bad') => void = () => {};
+  onSub: (who: string, line: string, dur?: number) => void = () => {};
+  onBeat: (b: Beat | null, i: number) => void = () => {};
+  log: { t: number; ev: string; data?: unknown }[] = [];
+
+  constructor(public w: World, public def: TrickDef) {
+    this.revealSeen = new Float32Array(w.sim.size);
+    w.clearObjects();
+    w.sim.resetTrick();
+    w.audience.hecklers.clear();
+    for (const p of w.sim.people) p.type = p.seat.type;
+    def.crowd?.(w);
+    w.audience.refreshColors();
+    def.setup(w);
+    w.magician.show.glove.setPose('display');
+    w.magician.secret.target.copy(SECRET_HOME);
+    w.magician.secret.orientTarget.copy(ORIENT.rest);
+    w.magician.secret.glove.setPose('relax');
+    w.pushTarget = 0;
+    w.sim.onCatch = (p, i) => this.caught(i);
+    this.lastShow.copy(w.magician.show.gripWorld());
+    this.onBeat(this.currentBeat, 0);
+  }
+
+  get currentBeat(): Beat | null {
+    return this.def.beats?.[this.beat] ?? null;
+  }
+
+  /** share of the house that has watched the set-up long enough */
+  setupShare() {
+    let n = 0;
+    for (const p of this.w.sim.people) if (p.setupT >= 0.35) n++;
+    return n / this.w.sim.size;
+  }
+
+  /** share of the house looking at the show hand right now */
+  watchingShow() {
+    return this.w.sim.popularity.get('show') ?? 0;
+  }
+
+  // ---------------- input ----------------
+
+  click() {
+    if (this.state !== 'setup') return;
+    const w = this.w;
+    const held = w.held('show');
+    if (held) {
+      // flash it: a turn of the wrist that catches the light
+      held.flashAge = 0;
+      w.flashAge.show = 0;
+      this.flashes++;
+      this.flourishT = 0.35;
+      sfx.ting(held.kind === 'coin' ? 1 : 0.6);
+      sfx.whoosh(0.6);
+      this.log.push({ t: this.t, ev: 'flash' });
+      return;
+    }
+    // empty hand: pick up what it is over, or flourish
+    const grip = w.magician.show.gripWorld();
+    const near = this.nearestObject(grip, 0.13, (o) => o.holder.type === 'spot' && !CONTAINERS.has(o.kind));
+    if (near) {
+      near.holder = { type: 'show' };
+      sfx.whoosh(0.3);
+      return;
+    }
+    this.flourishT = 0.45;
+    w.flashAge.show = 0;
+    this.flashes++;
+    sfx.whoosh(1);
+  }
+
+  rightClick() {
+    if (this.state !== 'setup') return;
+    const w = this.w;
+    const grip = w.magician.show.gripWorld();
+    const held = w.held('show');
+    const rev = this.def.reveal;
+    if (rev.kind === 'open') {
+      const c = w.objects.get(rev.obj);
+      if (c && c.mesh.position.distanceTo(grip) < 0.2 && !held) {
+        c.openTarget = 1;
+        this.startReveal(c.id);
+        return;
+      }
+    }
+    if (held) {
+      // set it down on the nearest spot
+      let best = '';
+      let bd = 0.25;
+      for (const [k, v] of Object.entries(SPOTS)) {
+        const d = v.distanceTo(grip);
+        if (d < bd) {
+          bd = d;
+          best = k;
+        }
+      }
+      if (best) {
+        held.holder = { type: 'spot', ref: best };
+        sfx.whoosh(0.25);
+        return;
+      }
+      this.onToast('Move over the table to set it down.');
+      return;
+    }
+    // an open, empty hand
+    this.presentT = 1.4;
+    if (rev.kind === 'present') this.startReveal('show');
+  }
+
+  patter() {
+    if (this.state === 'done') return;
+    if (this.patterCool > 0) {
+      this.onToast('Still catching your breath.');
+      return;
+    }
+    const w = this.w;
+    w.talking = 1.5;
+    w.talkPower = this.patterPower;
+    this.patterPower *= 0.5;
+    this.patterCool = 6;
+    this.talks++;
+    this.onSub('You', PATTER[(Math.random() * PATTER.length) | 0], 1.6);
+    this.log.push({ t: this.t, ev: 'patter' });
+  }
+
+  keyDown(k: SecretKey) {
+    if (this.state !== 'setup' || this.action) return;
+    const w = this.w;
+    const secretHeld = w.held('secret');
+    if (k === 'A') {
+      if (secretHeld) return this.onToast('Your other hand is already full.');
+      let src: StageObject | null = w.held('show');
+      if (!src) src = this.nearestObject(w.magician.show.gripWorld(), 0.16, (o) => o.holder.type === 'spot' && !CONTAINERS.has(o.kind));
+      if (!src) return this.onToast('Nothing in your show hand to take.');
+      const id = src.id;
+      this.action = {
+        key: 'A',
+        fill: 0,
+        dur: DUR.A,
+        obj: id,
+        dest: () => {
+          const o = w.objects.get(id)!;
+          return (o.holder.type === 'show' ? w.magician.show.gripWorld() : o.mesh.position.clone()).add(new THREE.Vector3(-0.045, -0.02, 0.03));
+        },
+      };
+    } else if (k === 'S') {
+      if (!secretHeld) return this.onToast('Nothing palmed to load.');
+      const into = this.def.loadInto && w.objects.get(this.def.loadInto) ? this.def.loadInto : this.nearestContainer();
+      if (!into) return this.onToast('Nowhere to load it.');
+      this.action = {
+        key: 'S',
+        fill: 0,
+        dur: DUR.S,
+        obj: secretHeld.id,
+        into,
+        dest: () => w.objects.get(into)!.mesh.position.clone().add(new THREE.Vector3(-0.02, 0.05, 0.07)),
+      };
+    } else {
+      if (!secretHeld) return this.onToast('Nothing to ditch.');
+      const to = this.def.ditchTo === 'servante' ? SERVANTE : POCKET;
+      this.action = { key: 'D', fill: 0, dur: DUR.D, obj: secretHeld.id, dest: () => to.clone() };
+    }
+    sfx.rustle(true);
+    this.log.push({ t: this.t, ev: 'secret-start', data: k });
+  }
+
+  keyUp(k: SecretKey) {
+    if (this.action && this.action.key === k && this.action.fill < 1) {
+      this.action = null;
+      this.returnT = 0.25;
+      this.log.push({ t: this.t, ev: 'secret-abort', data: k });
+    }
+  }
+
+  /** world time runs slow for a beat at the reveal */
+  timeScale() {
+    return this.hitstop > 0 ? 0.05 : 1;
+  }
+
+  // ---------------- per frame ----------------
+
+  update(dt: number) {
+    const w = this.w;
+    if (this.hitstop > 0) {
+      this.hitstop -= dt;
+      dt *= 0.05;
+    }
+    this.t += dt;
+    this.patterCool = Math.max(0, this.patterCool - dt);
+    this.presentT = Math.max(0, this.presentT - dt);
+    this.flourishT = Math.max(0, this.flourishT - dt);
+    const showGrip = w.magician.show.gripWorld();
+    this.moved += showGrip.distanceTo(this.lastShow);
+    this.lastShow.copy(showGrip);
+
+    // ---- the show hand's attitude ----
+    const held = w.held('show');
+    if (this.presentT > 0) {
+      w.showOrient = 'present';
+      w.showPose = 'open';
+    } else if (this.flourishT > 0) {
+      w.showOrient = held ? 'showOff' : 'present';
+      w.showPose = held ? (held.kind === 'card' ? 'pinch' : 'display') : 'flourish';
+    } else if (held) {
+      w.showOrient = 'showOff';
+      w.showPose = held.kind === 'card' || held.kind === 'paper' ? 'pinch' : held.kind === 'cup' ? 'claw' : 'display';
+    } else {
+      w.showOrient = 'rest';
+      w.showPose = 'relax';
+    }
+
+    // ---- the secret hand ----
+    const sec = w.magician.secret;
+    const gripOff = sec.gripWorld().sub(sec.glove.root.position);
+    const a = this.action;
+    if (a) {
+      a.fill = Math.min(1, a.fill + dt / a.dur);
+      const travel = smooth(clamp(a.fill / 0.3, 0, 1));
+      const dest = a.dest().sub(gripOff);
+      sec.target.copy(SECRET_HOME).lerp(dest, travel);
+      sec.orientTarget.copy(a.key === 'D' ? ORIENT.pocket : ORIENT.steal);
+      sec.glove.setPose(a.fill > 0.8 ? 'cup' : 'claw', 20);
+      w.sim.secretPoint = sec.gripWorld();
+      if (a.fill >= 1) this.complete(a);
+    } else {
+      if (this.returnT > 0) this.returnT -= dt;
+      sec.target.lerp(SECRET_HOME, 1 - Math.exp(-16 * dt));
+      sec.orientTarget.copy(ORIENT.rest);
+      sec.glove.setPose(w.held('secret') ? 'cup' : 'relax');
+      // the hand is a secret move until it's home again
+      w.sim.secretPoint = sec.gripWorld().distanceTo(SECRET_HOME) > 0.06 + gripOff.length() ? sec.gripWorld() : null;
+    }
+
+    w.sim.secretLive = this.state === 'setup';
+    // ---- what counts as the set-up ----
+    const so = w.objects.get(this.def.setupObj);
+    w.sim.setupActive = this.state === 'setup' && !this.secretDone;
+    w.sim.setupIds.clear();
+    if (so) w.sim.setupIds.add(so.holder.type === 'show' ? 'show' : so.holder.type === 'secret' ? 'secret' : so.id);
+
+    // ---- suspicion heartbeat ----
+    let maxS = 0;
+    for (const p of w.sim.people) if (!p.caught) maxS = Math.max(maxS, p.suspicion / CATCH_AT);
+    this.thumpT -= dt;
+    if (maxS > 0.25 && this.thumpT <= 0) {
+      sfx.thump(maxS);
+      this.thumpT = 0.75 - maxS * 0.35;
+    }
+
+    // ---- the reveal window ----
+    if (this.state === 'revealing') {
+      this.revealT += dt;
+      const people = w.sim.people;
+      for (let i = 0; i < people.length; i++) if (people[i].target === this.revealTarget) this.revealSeen[i] += dt;
+      if (this.revealT >= 0.6) this.judge();
+    }
+
+    // ---- guidance ----
+    const b = this.currentBeat;
+    if (b && b.done(this)) {
+      this.beat++;
+      this.onBeat(this.currentBeat, this.beat);
+    }
+  }
+
+  private complete(a: SecretAction) {
+    const w = this.w;
+    const o = w.objects.get(a.obj);
+    this.action = null;
+    this.returnT = 0.3;
+    if (!o) return;
+    if (a.key === 'A') {
+      o.holder = { type: 'secret' };
+      this.secretDone = true;
+    } else if (a.key === 'S') {
+      o.holder = { type: 'inside', ref: a.into };
+    } else {
+      o.holder = { type: this.def.ditchTo === 'servante' ? 'hidden' : 'pocket' };
+    }
+    this.log.push({ t: this.t, ev: 'secret-done', data: a.key });
+  }
+
+  private startReveal(target: string) {
+    if (this.state !== 'setup') return;
+    this.state = 'revealing';
+    this.revealed = true;
+    this.revealTarget = target;
+    this.revealT = 0;
+    this.revealSeen.fill(0);
+    this.hitstop = 0.08;
+    this.w.pushTarget = 1;
+    // the reveal is a gesture: a snap of the hand that pulls the eye
+    if (target === 'show') this.w.flashAge.show = 0;
+    else {
+      const o = this.w.objects.get(target);
+      if (o) o.flashAge = 0;
+    }
+    sfx.shimmer();
+    this.log.push({ t: this.t, ev: 'reveal', data: target });
+  }
+
+  private judge() {
+    const w = this.w;
+    this.state = 'done';
+    const people = w.sim.people;
+    const valid = this.def.success(w);
+    let amazed = 0;
+    for (let i = 0; i < people.length; i++) {
+      const p = people[i];
+      const sawSetup = p.setupT >= 0.35;
+      const sawReveal = this.revealSeen[i] >= 0.2;
+      p.amazed = valid && sawSetup && sawReveal && !p.caught && p.suspicion < 0.35 && p.type !== 'camera';
+      if (p.amazed) amazed++;
+    }
+    const size = people.filter((p) => p.type !== 'camera').length;
+    const share = amazed / Math.max(1, size);
+    const landed = valid && share >= 0.6;
+    const reason: PerfResult['reason'] = !valid ? 'fumble' : landed ? 'landed' : 'flat';
+    if (!valid) {
+      sfx.laugh();
+      this.onToast(this.def.fumble, 'bad');
+    } else if (landed) {
+      sfx.gasp(0.6 + share);
+      w.audience.applause = 0.3 + share;
+    } else {
+      sfx.groan();
+      w.audience.applause = 0.15;
+    }
+    this.result = {
+      landed,
+      amazed,
+      size,
+      share,
+      caught: w.sim.caughtThisTrick,
+      reason,
+      pay: landed ? Math.round(this.def.pay * (0.6 + share)) : 0,
+    };
+    this.log.push({ t: this.t, ev: 'judge', data: this.result });
+  }
+
+  private caught(i: number) {
+    const w = this.w;
+    sfx.caught();
+    const row = w.sim.people[i].seat.row;
+    this.onToast(row !== undefined ? `Row ${row + 1} saw that.` : 'Someone saw that.', 'bad');
+    w.shake = 0.6;
+    this.log.push({ t: this.t, ev: 'catch', data: i });
+    if (w.sim.caughtThisTrick >= 3 && this.state !== 'done') this.heckle();
+  }
+
+  private heckle() {
+    const w = this.w;
+    let best = 0;
+    let bs = -1;
+    w.sim.people.forEach((p, i) => {
+      if (p.caught && p.suspicion > bs) {
+        bs = p.suspicion;
+        best = i;
+      }
+    });
+    this.heckler = best;
+    w.audience.hecklers.add(best);
+    this.action = null;
+    this.state = 'done';
+    sfx.laugh();
+    this.onSub('Heckler', this.def.heckle, 3.2);
+    const size = w.sim.people.filter((p) => p.type !== 'camera').length;
+    this.result = { landed: false, amazed: 0, size, share: 0, caught: w.sim.caughtThisTrick, reason: 'heckled', pay: 0 };
+    this.log.push({ t: this.t, ev: 'heckle', data: best });
+  }
+
+  private nearestObject(p: THREE.Vector3, r: number, ok: (o: StageObject) => boolean) {
+    let best: StageObject | null = null;
+    let bd = r;
+    for (const o of this.w.objects.values()) {
+      if (!ok(o)) continue;
+      const d = o.mesh.position.distanceTo(p);
+      if (d < bd) {
+        bd = d;
+        best = o;
+      }
+    }
+    return best;
+  }
+
+  private nearestContainer() {
+    const sec = this.w.magician.secret.gripWorld();
+    return this.nearestObject(sec, 2, (o) => CONTAINERS.has(o.kind))?.id ?? null;
+  }
+}
+
+export const PATTER = [
+  'Now, I need you to keep your eyes right here on me.',
+  'Has anyone here ever lost a coin? Down the back of a sofa?',
+  'My grandmother taught me this. She cheated at cards.',
+  'Watch closely. Closer than that.',
+  'You, sir, you look like you trust nobody. Good.',
+  "I promise there's nothing up my sleeve. There's barely an arm.",
+  'Everyone comfortable? Wonderful. You will not be for long.',
+  "I'll go slowly, for the people in the back.",
+];
