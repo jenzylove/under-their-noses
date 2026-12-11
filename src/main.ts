@@ -13,6 +13,9 @@ import { Show } from './game/Show';
 import { sfx } from './audio/Sfx';
 import { TABLE_TOP } from './render/Theatre';
 import type { SecretKey } from './game/Tricks';
+import { ReplayPlayer, type ReplayEvent } from './game/Replay';
+import { ReplayUi } from './ui/ReplayUi';
+import { Clip } from './ui/Clip';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('gl') as HTMLCanvasElement;
@@ -23,10 +26,18 @@ let w = new World(venue);
 const hud = new Hud(document.getElementById('ui')!);
 let show = new Show(w, hud, venue);
 
+let replay: ReplayPlayer | null = null;
+const rui = new ReplayUi(document.getElementById('ui')!);
+const clip = new Clip();
+
 function fit() {
   r.resize();
   w.camera.aspect = innerWidth / innerHeight;
   w.camera.updateProjectionMatrix();
+  if (replay) {
+    replay.camera.aspect = innerWidth / innerHeight;
+    replay.camera.updateProjectionMatrix();
+  }
 }
 addEventListener('resize', fit);
 fit();
@@ -43,14 +54,14 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
   sfx.start();
-  if (show.state !== 'trick' || !show.perf) return;
+  if (replay || show.state !== 'trick' || !show.perf) return;
   if (e.button === 0) show.perf.click();
   else if (e.button === 2) show.perf.rightClick();
 });
 const KEYS: Record<string, SecretKey> = { KeyA: 'A', KeyS: 'S', KeyD: 'D' };
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
-  if (show.state !== 'trick' || !show.perf) return;
+  if (replay || show.state !== 'trick' || !show.perf) return;
   if (e.code === 'Space') {
     e.preventDefault();
     show.perf.patter();
@@ -101,6 +112,74 @@ show.onEnd = () => {
 function wire() {
   (window as any).__w = w;
   (window as any).__show = show;
+  show.onReplay = startReplay;
+}
+
+// ---------------- the replay booth ----------------
+function replaySound(e: ReplayEvent) {
+  if (e.kind === 'catch') sfx.caught();
+  else if (e.kind === 'reveal') sfx.shimmer();
+  else if (e.kind === 'judge') {
+    if (e.who) sfx.gasp(1);
+    else sfx.groan();
+  } else if (e.kind === 'heckle') sfx.laugh();
+}
+function startReplay() {
+  if (!show.perf) return;
+  show.recorder.stop(show.perf);
+  if (!show.recorder.frames.length) return;
+  hud.hideResult();
+  document.body.classList.add('replaying');
+  replay = new ReplayPlayer(w, show.recorder);
+  fit();
+  replay.onEvent = replaySound;
+  replay.onEnd = () => {
+    if (clip.active) finishClip();
+  };
+  // the first look is from row 3, the way the design teaches it
+  const seats = replay.seatChoices();
+  const r3 = seats.find((s) => s.label === 'Row 3');
+  replay.begin(r3 ? { kind: 'seat', idx: r3.idx } : { kind: 'cut' });
+  rui.open(replay);
+  (window as any).__replay = replay;
+}
+function endReplay() {
+  if (!replay) return;
+  if (clip.active) return;
+  replay.end();
+  replay.dispose();
+  replay = null;
+  rui.close();
+  document.body.classList.remove('replaying');
+  show.reshowResult();
+}
+rui.onDone = endReplay;
+rui.onSave = () => {
+  if (!replay || clip.active) return;
+  if (!Clip.supported()) {
+    hud.toast("This browser can't save video clips.", 'warn');
+    return;
+  }
+  const seatLabel = () => {
+    const v = replay!.view;
+    if (v.kind === 'cut') return "The magician's cut";
+    return `From row ${w.sim.people[v.idx].seat.row + 1}`;
+  };
+  if (!clip.start(show.perf?.def.id ?? 'trick', sfx.tap())) {
+    hud.toast("Couldn't start the recording.", 'warn');
+    return;
+  }
+  clipLabel = seatLabel;
+  replay.seek(0);
+  replay.playing = true;
+  rui.setRecording(true);
+};
+let clipLabel = () => '';
+function finishClip() {
+  clip.stop().then(() => {
+    rui.setRecording(false);
+    hud.toast('Clip saved.', '');
+  });
 }
 wire();
 if (params.has('skip')) {
@@ -118,6 +197,13 @@ setInterval(() => {
 }, 1000);
 let simT = 0;
 function step(raw: number) {
+  if (replay) {
+    replay.update(raw);
+    sfx.applause(w.audience.applause);
+    sfx.update(raw);
+    rui.update();
+    return;
+  }
   const scale = show.perf?.timeScale() ?? 1;
   const dt = raw * scale;
   simT += dt;
@@ -125,6 +211,7 @@ function step(raw: number) {
   show.update(raw);
   w.sim.update(dt, w.buildTargets(), simT);
   w.update(dt);
+  if (show.perf) show.recorder.capture(w, show.perf, raw);
   sfx.update(raw);
 }
 // test hook: advance the simulation without rendering
@@ -135,8 +222,9 @@ function frame(now: number) {
   const raw = Math.min(0.05, (now - last) / 1000);
   last = now;
   step(raw);
-  r.render(w.scene, w.camera, raw);
-  hud.moveCursor(px.x, px.y, show.state !== 'trick');
+  r.render(w.scene, replay ? replay.camera : w.camera, raw);
+  if (replay && clip.active) clip.frame(canvas, clipLabel(), replay.circled, replay.circledAge);
+  hud.moveCursor(px.x, px.y, show.state !== 'trick' || !!replay);
   frames++;
   requestAnimationFrame(frame);
 }

@@ -75,12 +75,12 @@ export class Magician {
   secret: HandRig;
   private arms: Arm[] = [];
   head = new THREE.Group();
-  private t = 0;
+  t = 0;
   breathing = 0;
   /** where the audience reads "his face" */
   faceAnchor = new THREE.Object3D();
   mouthOpen = 0;
-  private jaw: THREE.Mesh;
+  jaw: THREE.Mesh;
 
   constructor() {
     const glove = new THREE.MeshPhysicalMaterial({ color: 0xf3efe6, roughness: 0.78, sheen: 0.7, sheenColor: new THREE.Color(0xffffff), sheenRoughness: 0.6 });
@@ -237,7 +237,12 @@ export class Magician {
       rig.glove.root.quaternion.copy(rig.quat).premultiply(lean);
       rig.glove.update(dt, 1, t + rig.side);
     }
-    // arms: two-bone IK from shoulder to the wrist
+    this.solveArms();
+  }
+
+  /** arms: two-bone IK from shoulder to the wrist (also used by replays) */
+  solveArms() {
+    const t = this.t;
     const rigs = [this.show, this.secret];
     this.arms.forEach((arm, i) => {
       const rig = rigs[i];

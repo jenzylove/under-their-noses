@@ -56,6 +56,10 @@ export class AudienceView {
   private headPitch: Float32Array;
   private bob: Float32Array;
   showAll = false;
+  /** a person not drawn (the replay camera sits in their seat) */
+  hidden = -1;
+  /** each person's eye position after the last update */
+  eyePos: Float32Array = new Float32Array(0);
   /** eye colors follow each person's type (call after a type changes) */
   refreshColors() {
     const n = this.sim.people.length;
@@ -235,7 +239,7 @@ export class AudienceView {
       p.standing += (heckle - p.standing) * (1 - Math.exp(-4 * dt));
       const bob = this.applause * 0.025 * Math.max(0, Math.sin(this.t * 9 + this.bob[i]));
       const lift = p.standing * (seat.standing ? 0.05 : 0.42);
-      s.setScalar(seat.scale);
+      s.setScalar(i === this.hidden ? 0.0001 : seat.scale);
       pos.copy(seat.head).add(tmp.set(0, bob + lift, 0));
       q.setFromEuler(e.set(0, seat.yaw, 0));
       m.compose(pos, q, s);
@@ -247,6 +251,7 @@ export class AudienceView {
       for (let k2 = 0; k2 < 2; k2++) {
         tmp.set(k2 ? 0.034 : -0.034, 0.012, 0.094).multiplyScalar(seat.scale).applyQuaternion(q).add(pos);
         m.makeTranslation(tmp.x, tmp.y, tmp.z);
+        if (i === this.hidden) m.scale(s);
         this.eyes.setMatrixAt(i * 2 + k2, m);
       }
       if ((p.type === 'filmer' || p.type === 'camera') && phone < this.phones.count) {
@@ -256,6 +261,10 @@ export class AudienceView {
       }
       // ---- beam ----
       const eye = tmp.set(0, 0.012, 0.09).multiplyScalar(seat.scale).applyQuaternion(q).add(pos);
+      if (this.eyePos.length !== sim.size * 3) this.eyePos = new Float32Array(sim.size * 3);
+      this.eyePos[i * 3] = eye.x;
+      this.eyePos[i * 3 + 1] = eye.y;
+      this.eyePos[i * 3 + 2] = eye.z;
       this.bStart.setXYZ(i, eye.x, eye.y, eye.z);
       // beam runs to where they look, roughly to the stage depth
       const distToStage = Math.max(1.0, eye.distanceTo(STAGE_CENTER));
@@ -266,7 +275,7 @@ export class AudienceView {
       for (const f of this.focus) near = Math.max(near, 1 - clamp((f.distanceTo(end) - 0.15) / 0.55, 0, 1));
       const base = this.showAll ? 0.42 : 0.04 + 0.34 * near;
       const special = p.type === 'sceptic' || p.type === 'rival' || p.type === 'camera' ? 0.25 : 0;
-      const inten = (base + special + p.heat * 0.6) * this.beamMaster;
+      const inten = i === this.hidden ? 0 : (base + special + p.heat * 0.6) * this.beamMaster;
       col.copy(TYPE_COLOR[p.type]).lerp(HOT, p.heat);
       this.bColor.setXYZ(i, col.r, col.g, col.b);
       const endR = Math.min(Math.tan(CONE_HALF) * distToStage, SPOT_MAX) * 0.5;

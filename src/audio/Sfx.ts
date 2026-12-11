@@ -6,6 +6,8 @@
 export class Sfx {
   ctx: AudioContext | null = null;
   master!: GainNode;
+  private outNode: AudioNode | null = null;
+  private taps: MediaStreamAudioDestinationNode | null = null;
   room!: ConvolverNode;
   wet!: GainNode;
   private noiseBuf!: AudioBuffer;
@@ -30,6 +32,7 @@ export class Sfx {
     comp.threshold.value = -14;
     comp.ratio.value = 3;
     this.master.connect(comp).connect(ctx.destination);
+    this.outNode = comp;
     // a warm hall: synthetic impulse with early reflections and a 1.8s tail
     this.room = ctx.createConvolver();
     this.room.buffer = this.impulse(1.9, 2.6);
@@ -82,6 +85,16 @@ export class Sfx {
     s.loopStart = Math.random();
     s.start(this.ctx!.currentTime, Math.random() * 1.5, dur + 0.1);
     return s;
+  }
+
+  /** an audio stream of everything the theatre plays, for saving clips */
+  tap(): MediaStream | null {
+    if (!this.ctx || !this.outNode) return null;
+    if (!this.taps) {
+      this.taps = this.ctx.createMediaStreamDestination();
+      this.outNode.connect(this.taps);
+    }
+    return this.taps.stream;
   }
 
   setMuted(m: boolean) {

@@ -126,6 +126,28 @@ export class Glove {
     this.speed = speed;
   }
 
+  /** the blended pose as 10 numbers, for replays */
+  getState(out: Float32Array, o: number) {
+    const c = this.cur;
+    for (let i = 0; i < 4; i++) out[o + i] = c.curl[i];
+    out[o + 4] = c.thumbCurl;
+    out[o + 5] = c.thumbOpp;
+    out[o + 6] = c.spread;
+    out[o + 7] = c.grip[0];
+    out[o + 8] = c.grip[1];
+    out[o + 9] = c.grip[2];
+  }
+
+  setState(a: Float32Array, o: number) {
+    const c = this.cur;
+    for (let i = 0; i < 4; i++) c.curl[i] = a[o + i];
+    c.thumbCurl = a[o + 4];
+    c.thumbOpp = a[o + 5];
+    c.spread = a[o + 6];
+    c.grip = [a[o + 7], a[o + 8], a[o + 9]];
+    this.apply();
+  }
+
   snapPose(p: PoseName) {
     this.cur = structuredClone(POSES[p]) as Pose;
     this.target = POSES[p] as Pose;

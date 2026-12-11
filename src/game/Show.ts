@@ -4,6 +4,7 @@ import { Performance } from './Performance';
 import { TRICKS } from './Tricks';
 import { Hud } from '../ui/Hud';
 import { sfx } from '../audio/Sfx';
+import { Recorder } from './Replay';
 
 type ShowState = 'title' | 'intro' | 'trick' | 'result' | 'end';
 
@@ -27,6 +28,9 @@ export class Show {
   private applause = 0;
   onEnd: (s: Show) => void = () => {};
   onTrickDone: (s: Show) => void = () => {};
+  onReplay: (s: Show) => void = () => {};
+  recorder = new Recorder();
+  private lastCard: Parameters<Hud['showResult']>[0] | null = null;
 
   constructor(public w: World, public hud: Hud, public venue: Venue) {}
 
@@ -92,6 +96,7 @@ export class Show {
     p.onBeat(p.currentBeat, 0);
     if (!def.beats) this.hud.setPrompt(def.goal);
     this.perf = p;
+    this.recorder.start(this.w, def.id);
     this.hud.setTrick(`${this.venue.name} · trick ${i + 1} of ${this.venue.setList.length}`, def.name, def.effect);
     this.hud.setHouse(true);
   }
@@ -123,6 +128,7 @@ export class Show {
         this.hud.setSecret(null, 0);
         this.hud.setPrompt(null);
         const delay = p.result.reason === 'heckled' ? 3.4 : 1.6;
+        this.recorder.finishSoon(delay + 0.4);
         this.cue(delay, () => this.showResult());
       }
     } else if (this.state === 'result') {
@@ -168,7 +174,11 @@ export class Show {
       buttons.push({ label: 'Next trick', primary: true, on: () => this.next() });
     }
     if (!r.landed && !tutorial && !dropped) buttons.push({ label: 'Try it again', on: () => this.retry() });
-    this.hud.showResult({
+    // the first trick teaches the replay: see it from where they sat
+    if (tutorial && r.landed) buttons.unshift({ label: 'See it from row 3', primary: true, on: () => this.onReplay(this) });
+    else buttons.push({ label: 'Watch the replay', on: () => this.onReplay(this) });
+    if (tutorial && r.landed) buttons.forEach((b, i) => (b.primary = i === 0));
+    this.lastCard = {
       good: r.landed,
       verdict,
       why,
@@ -178,8 +188,14 @@ export class Show {
         [`$${r.pay}`, 'tips'],
       ],
       buttons,
-    });
+    };
+    this.hud.showResult(this.lastCard);
     this.onTrickDone(this);
+  }
+
+  /** back from the replay booth to the result card */
+  reshowResult() {
+    if (this.lastCard) this.hud.showResult(this.lastCard);
   }
 
   /** a rehearsal retry (the tutorial) doesn't count against you */
