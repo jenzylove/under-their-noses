@@ -5,6 +5,7 @@ import { ORIENT } from '../render/Magician';
 import { CATCH_AT } from '../sim/Gaze';
 import { sfx } from '../audio/Sfx';
 import { smooth, clamp } from '../util';
+import { TABLE_TOP } from '../render/Theatre';
 
 const DUR: Record<SecretKey, number> = { A: 0.6, S: 0.9, D: 0.5 };
 const CONTAINERS = new Set(['cup', 'wallet', 'lemon']);
@@ -17,6 +18,9 @@ export interface SecretAction {
   /** where the hand goes */
   dest: () => THREE.Vector3;
   into?: string;
+  /** take (default), pass to the show hand, switch the two hands, hook a thread, fetch a load, load, ditch */
+  mode?: 'take' | 'pass' | 'switch' | 'hook' | 'fetch' | 'load' | 'ditch';
+  other?: string;
 }
 
 export type PerfResult = {
@@ -53,6 +57,11 @@ export class Performance {
   heckler = -1;
   /** a secret move has been completed: set-up watching stops counting */
   secretDone = false;
+  /** levitation: the thread is on, and whether it broke */
+  hooked = false;
+  threadBroken = false;
+  tears = 0;
+  private revealDur = 0.6;
   private lastShow = new THREE.Vector3();
   private thumpT = 0;
   /** events for the HUD: toasts, subtitles */
@@ -102,6 +111,26 @@ export class Performance {
     if (this.state !== 'setup') return;
     const w = this.w;
     const held = w.held('show');
+    const tear = this.def.tear;
+    if (held && tear && held.id === tear.obj && this.tears < tear.count) {
+      // tearing is loud and big: every eye comes to it
+      this.tears++;
+      held.flashAge = 0;
+      w.flashAge.show = 0;
+      w.soundAge.show = 0;
+      this.flourishT = 0.3;
+      this.flashes++;
+      sfx.tear();
+      w.shake = 0.15;
+      held.mesh.scale.setScalar(1 - this.tears * 0.18);
+      if (this.tears >= tear.count) {
+        held.holder = { type: 'hidden' };
+        const into = w.objects.get(tear.into);
+        if (into) into.holder = { type: 'show' };
+      }
+      this.log.push({ t: this.t, ev: 'tear' });
+      return;
+    }
     if (held) {
       // flash it: a turn of the wrist that catches the light
       held.flashAge = 0;
@@ -115,7 +144,7 @@ export class Performance {
     }
     // empty hand: pick up what it is over, or flourish
     const grip = w.magician.show.gripWorld();
-    const near = this.nearestObject(grip, 0.13, (o) => o.holder.type === 'spot' && !CONTAINERS.has(o.kind));
+    const near = this.nearestObject(grip, 0.13, (o) => o.holder.type === 'spot' && !CONTAINERS.has(o.kind) && !this.def.fixed?.includes(o.id));
     if (near) {
       near.holder = { type: 'show' };
       sfx.whoosh(0.3);
@@ -140,6 +169,36 @@ export class Performance {
         this.startReveal(c.id);
         return;
       }
+    } else if (rev.kind === 'display' && held && held.id === rev.obj) {
+      this.presentT = 1.6;
+      if (held.kind === 'ringKey') sfx.clang();
+      this.startReveal('show');
+      return;
+    } else if (rev.kind === 'float' && !held) {
+      const o = w.objects.get(rev.obj);
+      if (o && o.mesh.position.distanceTo(grip) < 0.24) {
+        this.revealDur = 1.5;
+        this.presentT = 1.6;
+        this.startReveal(o.id);
+        return;
+      }
+      if (o) return this.onToast('Hold your hand over it to raise it.');
+    } else if (rev.kind === 'face' && !held) {
+      // the shot: a bang, a flash at the face, something between the teeth
+      sfx.bang();
+      w.shake = 0.9;
+      w.mouthShow = true;
+      this.presentT = 1.4;
+      this.startReveal('face');
+      return;
+    } else if (rev.kind === 'slap' && !held) {
+      if (grip.y > TABLE_TOP + 0.16) return this.onToast('Bring your hand down to the table to slam it.');
+      sfx.slap();
+      w.shake = 0.7;
+      this.presentT = 1.4;
+      this.revealDur = 0.9;
+      this.startReveal('secret');
+      return;
     }
     if (held) {
       // set it down on the nearest spot
@@ -162,7 +221,7 @@ export class Performance {
     }
     // an open, empty hand
     this.presentT = 1.4;
-    if (rev.kind === 'present') this.startReveal('show');
+    if (rev.kind === 'present') this.startReveal(rev.target ?? 'show');
   }
 
   patter() {
@@ -186,7 +245,33 @@ export class Performance {
     const w = this.w;
     const secretHeld = w.held('secret');
     if (k === 'A') {
-      if (secretHeld) return this.onToast('Your other hand is already full.');
+      const showHeld = w.held('show');
+      if (secretHeld) {
+        // the hands meet: pass the load up, or swap what each hand holds
+        const other = showHeld?.id;
+        this.action = {
+          key: 'A',
+          fill: 0,
+          dur: DUR.A,
+          obj: secretHeld.id,
+          other,
+          mode: showHeld ? 'switch' : 'pass',
+          dest: () => w.magician.show.gripWorld().add(new THREE.Vector3(-0.04, -0.03, 0.03)),
+        };
+        sfx.rustle(true);
+        this.log.push({ t: this.t, ev: 'secret-start', data: k });
+        return;
+      }
+      if (this.def.hook && !this.hooked) {
+        const id = this.def.hook;
+        const o = w.objects.get(id);
+        if (o) {
+          this.action = { key: 'A', fill: 0, dur: DUR.A, obj: id, mode: 'hook', dest: () => w.objects.get(id)!.mesh.position.clone().add(new THREE.Vector3(-0.03, 0.03, 0.05)) };
+          sfx.rustle(true);
+          this.log.push({ t: this.t, ev: 'secret-start', data: k });
+          return;
+        }
+      }
       let src: StageObject | null = w.held('show');
       if (!src) src = this.nearestObject(w.magician.show.gripWorld(), 0.16, (o) => o.holder.type === 'spot' && !CONTAINERS.has(o.kind));
       if (!src) return this.onToast('Nothing in your show hand to take.');
@@ -202,7 +287,23 @@ export class Performance {
         },
       };
     } else if (k === 'S') {
-      if (!secretHeld) return this.onToast('Nothing palmed to load.');
+      if (!secretHeld) {
+        const lf = this.def.loadFrom ? w.objects.get(this.def.loadFrom) : null;
+        if (lf && lf.holder.type === 'hidden') {
+          // fetch the load from the servante behind the table
+          this.action = { key: 'S', fill: 0, dur: DUR.S, obj: lf.id, mode: 'fetch', dest: () => SERVANTE.clone() };
+          sfx.rustle(true);
+          this.log.push({ t: this.t, ev: 'secret-start', data: k });
+          return;
+        }
+        return this.onToast('Nothing palmed to load.');
+      }
+      if (this.def.loadInto === 'mouth') {
+        this.action = { key: 'S', fill: 0, dur: DUR.S, obj: secretHeld.id, into: 'mouth', mode: 'load', dest: () => w.magician.facePos(new THREE.Vector3()).add(new THREE.Vector3(0.0, -0.08, -0.06)) };
+        sfx.rustle(true);
+        this.log.push({ t: this.t, ev: 'secret-start', data: k });
+        return;
+      }
       const into = this.def.loadInto && w.objects.get(this.def.loadInto) ? this.def.loadInto : this.nearestContainer();
       if (!into) return this.onToast('Nowhere to load it.');
       this.action = {
@@ -291,10 +392,16 @@ export class Performance {
 
     w.sim.secretLive = this.state === 'setup';
     // ---- what counts as the set-up ----
-    const so = w.objects.get(this.def.setupObj);
     w.sim.setupActive = this.state === 'setup' && !this.secretDone;
     w.sim.setupIds.clear();
-    if (so) w.sim.setupIds.add(so.holder.type === 'show' ? 'show' : so.holder.type === 'secret' ? 'secret' : so.id);
+    for (const id of Array.isArray(this.def.setupObj) ? this.def.setupObj : [this.def.setupObj]) {
+      if (id === 'show' || id === 'face') {
+        w.sim.setupIds.add(id);
+        continue;
+      }
+      const so = w.objects.get(id);
+      if (so && so.mesh.visible) w.sim.setupIds.add(so.holder.type === 'show' ? 'show' : so.holder.type === 'secret' ? 'secret' : so.id);
+    }
 
     // ---- suspicion heartbeat ----
     let maxS = 0;
@@ -308,9 +415,32 @@ export class Performance {
     // ---- the reveal window ----
     if (this.state === 'revealing') {
       this.revealT += dt;
+      const rev = this.def.reveal;
+      if (rev.kind === 'float') {
+        const o = w.objects.get(rev.obj);
+        // the thread runs from your still hand: move it and the card falls
+        if (this.hooked && w.secretSpeed > 0.35 && !this.threadBroken) {
+          this.threadBroken = true;
+          sfx.thump(0.6);
+          this.onToast('The thread snapped. Keep your other hand still.', 'bad');
+        }
+        if (o) {
+          const up = this.hooked && !this.threadBroken ? smooth(clamp(this.revealT / 0.9, 0, 1)) * 0.2 : 0;
+          o.restOffset.y = up + (up > 0 ? Math.sin(this.revealT * 3.1) * 0.008 : 0);
+          o.restRot.z = up > 0 ? Math.sin(this.revealT * 1.7) * 0.25 : o.restRot.z;
+          if (up > 0) o.flashAge = Math.min(o.flashAge, 0.2);
+        }
+      } else if (rev.kind === 'slap') {
+        // the secret hand comes up from under the table with the coin
+        const sec = w.magician.secret;
+        sec.target.copy(new THREE.Vector3(-0.2, TABLE_TOP + 0.2, -0.5));
+        sec.orientTarget.copy(ORIENT.showOff);
+        sec.glove.setPose('display');
+        if (this.revealT > 0.15) w.flashAge.secret = Math.min(w.flashAge.secret, 0.1);
+      }
       const people = w.sim.people;
       for (let i = 0; i < people.length; i++) if (people[i].target === this.revealTarget) this.revealSeen[i] += dt;
-      if (this.revealT >= 0.6) this.judge();
+      if (this.revealT >= this.revealDur) this.judge();
     }
 
     // ---- guidance ----
@@ -327,7 +457,21 @@ export class Performance {
     this.action = null;
     this.returnT = 0.3;
     if (!o) return;
-    if (a.key === 'A') {
+    if (a.mode === 'hook') {
+      this.hooked = true;
+      w.threadObj = a.obj;
+      this.secretDone = true;
+    } else if (a.mode === 'pass') {
+      o.holder = { type: 'show' };
+      this.secretDone = true;
+    } else if (a.mode === 'switch') {
+      o.holder = { type: 'show' };
+      const other = a.other ? w.objects.get(a.other) : null;
+      if (other) other.holder = { type: 'secret' };
+      this.secretDone = true;
+    } else if (a.mode === 'fetch') {
+      o.holder = { type: 'secret' };
+    } else if (a.key === 'A') {
       o.holder = { type: 'secret' };
       this.secretDone = true;
     } else if (a.key === 'S') {
@@ -353,6 +497,9 @@ export class Performance {
       const o = this.w.objects.get(target);
       if (o) o.flashAge = 0;
     }
+    if (target === 'face') this.w.flashAge.face = 0;
+    if (target === 'secret') this.w.flashAge.secret = 0;
+    this.def.onReveal?.(this.w, this);
     sfx.shimmer();
     this.log.push({ t: this.t, ev: 'reveal', data: target });
   }
@@ -361,7 +508,7 @@ export class Performance {
     const w = this.w;
     this.state = 'done';
     const people = w.sim.people;
-    const valid = this.def.success(w);
+    const valid = this.def.success(w, this);
     let amazed = 0;
     for (let i = 0; i < people.length; i++) {
       const p = people[i];

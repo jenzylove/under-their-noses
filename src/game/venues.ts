@@ -111,7 +111,7 @@ export function makeVenues(): Venue[] {
     haze: 0.12,
     curtain: false,
     seats: ring(20, 2.0, 3.0, 21, { sceptic: 0.15, drunk: 0.1, filmer: 0.1 }),
-    setList: ['coin-vanish', 'cups-and-balls', 'card-in-lemon'],
+    setList: ['coin-through-table', 'cups-and-balls', 'card-in-lemon'],
     bar: 0.55,
   };
   const bar: Venue = {
@@ -142,7 +142,7 @@ export function makeVenues(): Venue[] {
       ...ring(22, 1.5, 2.1, 41, { kid: 1 }, Math.PI * 0.8, false).map((s) => ({ ...s, head: s.head.setY(0.72), type: 'kid' as CrowdType, scale: 0.72 })),
       ...ring(9, 3.2, 3.6, 42, { casual: 0.7, filmer: 0.3 }, Math.PI * 0.7, true),
     ],
-    setList: ['coin-vanish', 'zombie-ball', 'linking-rings', 'cups-and-balls'],
+    setList: ['silk-change', 'zombie-ball', 'linking-rings', 'cups-and-balls'],
     bar: 0.6,
   };
   const cruise: Venue = {
@@ -156,7 +156,7 @@ export function makeVenues(): Venue[] {
     haze: 0.18,
     curtain: true,
     seats: theatreRows(8, 10, 51, { sceptic: 0.12, drunk: 0.12, filmer: 0.1 }, { rake: 0.05, rowGap: 1.15 }),
-    setList: ['card-in-lemon', 'newspaper', 'zombie-ball', 'sawing'],
+    setList: ['card-in-lemon', 'newspaper', 'zombie-ball', 'silk-change'],
     bar: 0.6,
   };
   const theatre: Venue = {
@@ -170,13 +170,13 @@ export function makeVenues(): Venue[] {
     haze: 0.26,
     curtain: true,
     seats: theatreRows(10, 14, 61, { sceptic: 0.14, filmer: 0.12, drunk: 0.03 }, { seatGap: 0.58 }),
-    setList: ['cups-and-balls', 'card-in-lemon', 'linking-rings', 'levitation', 'sawing'],
+    setList: ['coin-through-table', 'card-in-lemon', 'linking-rings', 'newspaper', 'levitation'],
     bar: 0.62,
   };
   theatre.seats[5 * 14 + 6].type = 'rival';
   const vegas: Venue = {
     id: 'vegas',
-    name: 'Las Vegas, the Mirage Room',
+    name: 'Las Vegas, the Starfall Room',
     blurb: 'Two hundred people and a camera crew whose lens never blinks.',
     kind: 'vegas',
     pay: 600,

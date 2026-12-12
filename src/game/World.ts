@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Theatre, TABLE_POS, TABLE_TOP } from '../render/Theatre';
-import { Magician, ORIENT, OrientName } from '../render/Magician';
+import { Magician, ORIENT, OrientName, BODY_LAYER } from '../render/Magician';
 import { AudienceView } from '../render/Audience';
 import { GazeSim, Target } from '../sim/Gaze';
 import { Venue } from './venues';
@@ -79,6 +79,11 @@ export class World {
   showAim = new THREE.Vector3(0.18, 1.18, -0.3);
   showOrient: OrientName = 'rest';
   showPose: PoseName = 'relax';
+  /** the bullet catch: something shows between your teeth */
+  mouthShow = false;
+  /** levitation: the object on the thread (the thread is seen only in replays) */
+  threadObj: string | null = null;
+  private thread: THREE.Line;
   constructor(public venue: Venue) {
     this.scene.background = new THREE.Color(0x020102);
     this.scene.fog = new THREE.FogExp2(0x030203, 0.018);
@@ -98,6 +103,11 @@ export class World {
     this.magician.secret.target.copy(SECRET_HOME);
     this.magician.secret.orientTarget.copy(ORIENT.rest);
     this.magician.snap();
+    this.thread = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xfff2d0, transparent: true, opacity: 0.55, toneMapped: false }));
+    this.thread.frustumCulled = false;
+    this.thread.layers.set(BODY_LAYER);
+    this.thread.visible = false;
+    this.scene.add(this.thread);
   }
 
   addObject(id: string, kind: PropKind, holder: Holder, opts: { rank?: string; suit?: '♠' | '♥' | '♦' | '♣'; color?: number; bright?: boolean; restRot?: THREE.Euler; heldRot?: THREE.Euler; restOffset?: THREE.Vector3 } = {}) {
@@ -128,6 +138,8 @@ export class World {
   clearObjects() {
     for (const o of this.objects.values()) this.scene.remove(o.mesh);
     this.objects.clear();
+    this.mouthShow = false;
+    this.threadObj = null;
   }
 
   anchorOf(h: Holder, out = new THREE.Vector3()): THREE.Vector3 {
@@ -141,6 +153,7 @@ export class World {
       case 'spot':
         return out.copy(SPOTS[h.ref!] ?? TABLE_POS);
       case 'inside': {
+        if (h.ref === 'mouth') return this.magician.jaw.getWorldPosition(out);
         const o = this.objects.get(h.ref!);
         return o ? out.copy(o.mesh.position) : out.copy(TABLE_POS);
       }
@@ -175,19 +188,30 @@ export class World {
       target.add(o.restOffset);
       // containers lift when opened (cups rise, wallets open their lid)
       if (o.kind === 'cup') target.y += smooth(o.open) * 0.13;
+      // a cut lemon falls open on its side
+      if (o.kind === 'lemon' && o.open > 0.01) {
+        target.x -= smooth(o.open) * 0.05;
+        q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, smooth(o.open) * 1.3)));
+      }
       // something inside an opened container shows itself
       if (h.type === 'inside') {
         const c = this.objects.get(h.ref!);
         if (c) {
           target.copy(c.mesh.position);
           if (c.kind === 'cup') target.y = c.mesh.position.y - smooth(c.open) * 0.13 + 0.02;
+          else if (c.kind === 'lemon') target.y += 0.02 + smooth(c.open) * 0.04;
           else target.y += 0.012 + smooth(c.open) * 0.05;
         }
       }
     }
     m.position.lerp(target, k);
     m.quaternion.slerp(q, k);
-    const inOpen = h.type === 'inside' && (this.objects.get(h.ref!)?.open ?? 0) > 0.35;
+    if (h.type === 'inside' && h.ref === 'mouth') {
+      // clenched across the teeth
+      target.copy(this.magician.jaw.getWorldPosition(new THREE.Vector3())).add(new THREE.Vector3(0, 0.004, -0.006));
+      q.setFromEuler(new THREE.Euler(0, 0, Math.PI / 2));
+    }
+    const inOpen = h.type === 'inside' && (h.ref === 'mouth' ? this.mouthShow : (this.objects.get(h.ref!)?.open ?? 0) > 0.35);
     const hidden = h.type === 'pocket' || h.type === 'hidden' || (h.type === 'inside' && !inOpen);
     m.visible = o.visible && !hidden;
     if (dt > 0) {
@@ -222,12 +246,12 @@ export class World {
       pos: secret.gripWorld(new THREE.Vector3()),
       speed: secretSpeed,
       motionGain: 0.35,
-      flashAge: 9,
+      flashAge: this.flashAge.secret,
       soundAge: 9,
       stillHand: secretSpeed < 0.12 || showSpeed > secretSpeed * 2,
       secretHand: true,
     });
-    T.push({ id: 'face', pos: this.magician.facePos(new THREE.Vector3()), speed: 0, flashAge: 9, soundAge: 9, face: true, talk: this.talking > 0 ? this.talkPower : 0 });
+    T.push({ id: 'face', pos: this.magician.facePos(new THREE.Vector3()), speed: 0, flashAge: this.flashAge.face, soundAge: 9, face: true, talk: this.talking > 0 ? this.talkPower : 0 });
     // cameras aim between the hands
     const mid = show.gripWorld(new THREE.Vector3()).add(secret.gripWorld(new THREE.Vector3())).multiplyScalar(0.5);
     T.push({ id: 'hands', pos: mid, speed: 0, flashAge: 9, soundAge: 9, hands: true, base: -5 });
@@ -261,6 +285,7 @@ export class World {
     }
     this.flashAge.show += dt;
     this.flashAge.secret += dt;
+    this.flashAge.face += dt;
     this.soundAge.show += dt;
     for (const e of this.extraTargets) {
       e.flashAge += dt;
@@ -287,6 +312,16 @@ export class World {
     look.x += noise1(this.t * 0.9, 7) * this.shake * 0.05;
     look.y += noise1(this.t * 1.1, 8) * this.shake * 0.05;
     this.camera.lookAt(look);
+    // the thread: only the replay cameras can see it
+    const th = this.threadObj ? this.objects.get(this.threadObj) : null;
+    this.thread.visible = !!th;
+    if (th) {
+      const pos = this.thread.geometry.attributes.position as THREE.BufferAttribute;
+      const a = m.secret.gripWorld(new THREE.Vector3());
+      pos.setXYZ(0, a.x, a.y, a.z);
+      pos.setXYZ(1, th.mesh.position.x, th.mesh.position.y + 0.004, th.mesh.position.z);
+      pos.needsUpdate = true;
+    }
     this.theatre.update(dt);
     // no gaze through a closed curtain
     const c = this.theatre.curtain;

@@ -25,14 +25,31 @@ export interface TrickDef {
   heckle: string;
   /** where the trick's set-up object starts and what else is on the table */
   setup(w: World): void;
-  /** the object whose display counts as "they saw the set-up" */
-  setupObj: string;
-  /** default target for S (load) */
+  /** what counts as "they saw the set-up": object ids, or 'show' for the bare hand */
+  setupObj: string | string[];
+  /** default target for S (load); 'mouth' loads between your teeth */
   loadInto?: string;
+  /** S with an empty secret hand fetches this from the servante */
+  loadFrom?: string;
   ditchTo?: 'pocket' | 'servante';
-  reveal: { kind: 'present' } | { kind: 'open'; obj: string };
+  /**
+   * present: open an empty hand (the reveal may look at another target)
+   * open: lift or open a container
+   * display: show what the show hand now holds
+   * float: the hooked object rises on a thread
+   * face: a bang, then something between your teeth
+   * slap: slam the show hand down, the secret hand rises from below the table
+   */
+  reveal: { kind: 'present'; target?: string } | { kind: 'open'; obj: string } | { kind: 'display'; obj: string } | { kind: 'float'; obj: string } | { kind: 'face' } | { kind: 'slap' };
+  /** clicking with this object held tears it; after count tears it becomes `into` */
+  tear?: { obj: string; into: string; count: number };
+  /** A hooks an invisible thread to this object instead of taking it */
+  hook?: string;
+  /** objects the show hand may not pick up */
+  fixed?: string[];
   /** is the world in the state the effect needs at the reveal? */
-  success(w: World): boolean;
+  success(w: World, p: Performance): boolean;
+  onReveal?(w: World, p: Performance): void;
   /** what a fumbled reveal shows (for the toast) */
   fumble: string;
   /** step-by-step guidance; tricks without it show the goal line only */
@@ -165,6 +182,383 @@ export const TRICKS: Record<string, TrickDef> = {
       },
       {
         prompt: 'Move your hand to the wallet and right-click to open it.',
+        keys: ['Right-click'],
+        done: (p) => p.revealed,
+      },
+    ],
+  },
+
+  'cups-and-balls': {
+    id: 'cups-and-balls',
+    name: 'Cups and Balls',
+    effect: 'The red ball leaves your hand and appears under the far cup.',
+    method: 'You stole the ball as you pointed at the cups, then loaded it under the right cup while they watched your hand tap the left one.',
+    heckle: "He slipped it under the cup on the right! I watched him do it!",
+    setup(w) {
+      w.addObject('ball', 'ball', { type: 'show' });
+      w.addObject('cupL', 'cup', { type: 'spot', ref: 'left' });
+      w.addObject('cupM', 'cup', { type: 'spot', ref: 'mid' });
+      w.addObject('cupR', 'cup', { type: 'spot', ref: 'right' });
+    },
+    setupObj: 'ball',
+    loadInto: 'cupR',
+    reveal: { kind: 'open', obj: 'cupR' },
+    success: (w) => inHolder(w, 'ball', 'inside', 'cupR'),
+    fumble: 'The cup is empty. The ball is still with you.',
+    goal: 'Show the ball. Steal it (A), load it under the right cup (S), lift that cup.',
+    pay: 80,
+    beats: [
+      {
+        prompt: 'Three cups, one ball. Flash the ball so the whole street sees it.',
+        keys: ['Click'],
+        done: (p) => p.flashes > 0 && p.setupShare() > 0.4,
+      },
+      {
+        prompt: 'Steal the ball with A while their eyes are elsewhere.',
+        keys: ['Space', 'Hold A'],
+        done: (p) => inHolder(p.w, 'ball', 'secret'),
+      },
+      {
+        prompt: 'Wave your show hand over the left cup, then hold S to load the right one.',
+        keys: ['Hold S'],
+        done: (p) => inHolder(p.w, 'ball', 'inside', 'cupR'),
+      },
+      {
+        prompt: 'Move to the right cup and right-click to lift it.',
+        keys: ['Right-click'],
+        done: (p) => p.revealed,
+      },
+    ],
+  },
+
+  'card-in-lemon': {
+    id: 'card-in-lemon',
+    name: 'The Card in the Lemon',
+    effect: 'The seven of clubs vanishes and is found inside a lemon.',
+    method: 'The lemon sat by your quiet hand the whole time. You stole the card and pushed it into the lemon while the phones were pointed at your face.',
+    heckle: "Play it back! I've got him pushing the card into the lemon!",
+    setup(w) {
+      w.addObject('card', 'card', { type: 'show' }, { rank: '7', suit: '♣' });
+      w.addObject('lemon', 'lemon', { type: 'spot', ref: 'left' });
+    },
+    crowd(w) {
+      // two more phones come out for the lemon
+      let n = 0;
+      for (const p of w.sim.people) if (p.type === 'casual' && n < 2 && p.seat.row <= 2) {
+        p.type = 'filmer';
+        n++;
+      }
+    },
+    setupObj: 'card',
+    loadInto: 'lemon',
+    reveal: { kind: 'open', obj: 'lemon' },
+    success: (w) => inHolder(w, 'card', 'inside', 'lemon'),
+    fumble: 'The lemon is just a lemon.',
+    goal: 'Show the card. Steal it, load it into the lemon (S), cut the lemon open.',
+    pay: 110,
+    beats: [
+      {
+        prompt: 'Phones are out. Filmers keep three seconds of video, so a move they saw late still counts.',
+        whisper: 'Purple beams are filming. Give them nothing to scrub back to.',
+        done: (p) => p.t > 4,
+      },
+      {
+        prompt: 'Flash the card, then steal it with A.',
+        keys: ['Click', 'Hold A'],
+        done: (p) => inHolder(p.w, 'card', 'secret'),
+      },
+      {
+        prompt: 'Hold S to push the card into the lemon. Keep your show hand busy and high.',
+        keys: ['Hold S'],
+        done: (p) => inHolder(p.w, 'card', 'inside', 'lemon'),
+      },
+      {
+        prompt: 'Move to the lemon and right-click to cut it open.',
+        keys: ['Right-click'],
+        done: (p) => p.revealed,
+      },
+    ],
+  },
+
+  'coin-through-table': {
+    id: 'coin-through-table',
+    name: 'Coin Through the Table',
+    effect: 'You slam a coin onto the table and it passes straight through the wood.',
+    method: 'The coin was already in your other hand, under the table. The slam was empty.',
+    heckle: 'His other hand had it the whole time! Look under the table!',
+    setup(w) {
+      w.addObject('coin', 'coin', { type: 'show' });
+    },
+    setupObj: 'coin',
+    reveal: { kind: 'slap' },
+    success: (w) => inHolder(w, 'coin', 'secret'),
+    fumble: 'The coin is still in your hand.',
+    goal: 'Show the coin. Steal it (A). Slam the empty hand down (right-click over the table).',
+    pay: 70,
+    beats: [
+      {
+        prompt: 'Flash the coin. The louder the set-up, the bigger the slam.',
+        keys: ['Click'],
+        done: (p) => p.flashes > 0 && p.setupShare() > 0.4,
+      },
+      {
+        prompt: 'Steal it with A. Your other hand drops below the table with it.',
+        keys: ['Space', 'Hold A'],
+        done: (p) => inHolder(p.w, 'coin', 'secret'),
+      },
+      {
+        prompt: 'Bring your empty hand down to the table and right-click to slam it.',
+        keys: ['Right-click'],
+        done: (p) => p.revealed,
+      },
+    ],
+  },
+
+  'linking-rings': {
+    id: 'linking-rings',
+    name: 'The Linking Rings',
+    effect: 'A solid steel ring passes through another and they hang linked.',
+    method: 'A linked pair waited on the shelf behind the table. Your hands met and swapped the single ring for the pair.',
+    heckle: "Those were already linked! He swapped them!",
+    setup(w) {
+      w.addObject('ring', 'ring', { type: 'show' });
+      w.addObject('linked', 'ringKey', { type: 'hidden' });
+    },
+    setupObj: 'ring',
+    loadFrom: 'linked',
+    ditchTo: 'servante',
+    reveal: { kind: 'display', obj: 'linked' },
+    success: (w) => inHolder(w, 'linked', 'show') && gone(w, 'ring'),
+    fumble: 'You are holding one ring.',
+    goal: 'Show the ring. Fetch the linked pair (S). Switch them (A). Ditch the single (D). Right-click to show.',
+    pay: 120,
+    beats: [
+      {
+        prompt: 'Flash the ring so the back rows see the steel.',
+        keys: ['Click'],
+        done: (p) => p.flashes > 0 && p.setupShare() > 0.4,
+      },
+      {
+        prompt: 'Hold S to take the linked pair from the shelf behind the table.',
+        keys: ['Hold S'],
+        whisper: 'The shelf is behind the table. Nobody out front can see it.',
+        done: (p) => inHolder(p.w, 'linked', 'secret'),
+      },
+      {
+        prompt: 'Bring your hands together and hold A to switch the rings. Do it while they look at your face.',
+        keys: ['Space', 'Hold A'],
+        done: (p) => inHolder(p.w, 'linked', 'show'),
+      },
+      {
+        prompt: 'Hold D to lose the single ring on the shelf.',
+        keys: ['Hold D'],
+        done: (p) => gone(p.w, 'ring') && !inHolder(p.w, 'ring', 'secret'),
+      },
+      {
+        prompt: 'Right-click to show them linked.',
+        keys: ['Right-click'],
+        done: (p) => p.revealed,
+      },
+    ],
+  },
+
+  newspaper: {
+    id: 'newspaper',
+    name: 'The Torn and Restored Paper',
+    effect: 'You tear a page of the paper to pieces and it comes back whole.',
+    method: 'A folded, whole page waited behind the table. The tearing was so loud that nobody watched your other hand.',
+    heckle: "It's a second paper! He swapped the pieces!",
+    setup(w) {
+      w.addObject('paper', 'paper', { type: 'show' }, { heldRot: new THREE.Euler(0, 0, 0) });
+      w.addObject('torn', 'paperBall', { type: 'hidden' });
+      w.addObject('whole', 'paper', { type: 'hidden' });
+    },
+    setupObj: ['paper', 'torn'],
+    tear: { obj: 'paper', into: 'torn', count: 3 },
+    loadFrom: 'whole',
+    ditchTo: 'servante',
+    reveal: { kind: 'display', obj: 'whole' },
+    success: (w) => inHolder(w, 'whole', 'show') && gone(w, 'torn'),
+    fumble: 'You are holding a ball of torn paper.',
+    goal: 'Tear the paper (click three times). Fetch the whole page (S), switch (A), ditch the pieces (D), show it.',
+    pay: 130,
+    beats: [
+      {
+        prompt: 'Click three times to tear the page. Every rip pulls every eye.',
+        keys: ['Click ×3'],
+        done: (p) => p.tears >= 3,
+      },
+      {
+        prompt: 'While they stare at the pieces, hold S to fetch the whole page from behind the table.',
+        keys: ['Hold S'],
+        done: (p) => inHolder(p.w, 'whole', 'secret'),
+      },
+      {
+        prompt: 'Hold A to switch the pieces for the whole page.',
+        keys: ['Space', 'Hold A'],
+        done: (p) => inHolder(p.w, 'whole', 'show'),
+      },
+      {
+        prompt: 'Hold D to lose the pieces, then right-click to open the page.',
+        keys: ['Hold D', 'Right-click'],
+        done: (p) => p.revealed,
+      },
+    ],
+  },
+
+  'zombie-ball': {
+    id: 'zombie-ball',
+    name: 'The Silver Ball',
+    effect: 'A silver ball appears from nowhere in your empty hand.',
+    method: 'The ball waited behind the table. Your other hand fetched it and passed it up while your empty hand drew every eye.',
+    heckle: 'It came from his other hand! From behind the table!',
+    setup(w) {
+      w.addObject('zombie', 'zombie', { type: 'hidden' });
+    },
+    setupObj: 'show',
+    loadFrom: 'zombie',
+    reveal: { kind: 'display', obj: 'zombie' },
+    success: (w) => inHolder(w, 'zombie', 'show'),
+    fumble: 'Your hand is empty.',
+    goal: 'Show your empty hand. Fetch the ball (S). Pass it up (A). Right-click to show it.',
+    pay: 100,
+    beats: [
+      {
+        prompt: 'Your hand is empty. Make them watch it: move it slowly, flourish with a click.',
+        keys: ['Click'],
+        done: (p) => p.setupShare() > 0.55,
+      },
+      {
+        prompt: 'Hold S. Your other hand fetches the silver ball from behind the table.',
+        keys: ['Hold S'],
+        done: (p) => inHolder(p.w, 'zombie', 'secret'),
+      },
+      {
+        prompt: 'Bring the hands close and hold A to pass the ball up. Talk first.',
+        keys: ['Space', 'Hold A'],
+        done: (p) => inHolder(p.w, 'zombie', 'show'),
+      },
+      {
+        prompt: 'Right-click to open your hand.',
+        keys: ['Right-click'],
+        done: (p) => p.revealed,
+      },
+    ],
+  },
+
+  'silk-change': {
+    id: 'silk-change',
+    name: 'The Colour-Changing Silk',
+    effect: 'A red silk turns blue in your hand.',
+    method: 'A blue silk waited behind the table. The hands met for a moment and the red one went the other way.',
+    heckle: 'There were two hankies! The red one went in his other hand!',
+    setup(w) {
+      w.addObject('red', 'silk', { type: 'show' }, { color: 0xb0102a });
+      w.addObject('blue', 'silk', { type: 'hidden' }, { color: 0x1c3fbf });
+    },
+    setupObj: 'red',
+    loadFrom: 'blue',
+    ditchTo: 'servante',
+    reveal: { kind: 'display', obj: 'blue' },
+    success: (w) => inHolder(w, 'blue', 'show') && gone(w, 'red'),
+    fumble: 'The silk is still red.',
+    goal: 'Show the red silk. Fetch the blue one (S), switch (A), ditch the red (D), show it.',
+    pay: 90,
+    beats: [
+      {
+        prompt: 'Kids catch everything. Flash the red silk and keep it moving.',
+        keys: ['Click'],
+        whisper: 'Small faces, sharp eyes. They watch hands, not faces.',
+        done: (p) => p.flashes > 0 && p.setupShare() > 0.4,
+      },
+      {
+        prompt: 'Hold S to fetch the blue silk from behind the table.',
+        keys: ['Hold S'],
+        done: (p) => inHolder(p.w, 'blue', 'secret'),
+      },
+      {
+        prompt: 'Hold A to switch the silks. A big flourish first helps.',
+        keys: ['Click', 'Hold A'],
+        done: (p) => inHolder(p.w, 'blue', 'show'),
+      },
+      {
+        prompt: 'Hold D to lose the red silk, then right-click to show the blue.',
+        keys: ['Hold D', 'Right-click'],
+        done: (p) => p.revealed,
+      },
+    ],
+  },
+
+  levitation: {
+    id: 'levitation',
+    name: 'The Floating Card',
+    effect: 'A card rises off the table and floats under your hand.',
+    method: 'Your other hand hooked a thread to the card. While it floated, that hand stayed perfectly still.',
+    heckle: "There's a thread! I saw his other hand pull it!",
+    setup(w) {
+      w.addObject('card', 'card', { type: 'spot', ref: 'mid' }, { rank: 'A', suit: '♠' });
+    },
+    fixed: ['card'],
+    setupObj: 'card',
+    hook: 'card',
+    reveal: { kind: 'float', obj: 'card' },
+    success: (w, p) => p.hooked && !p.threadBroken,
+    fumble: 'The card lies flat. It never rose.',
+    goal: 'Make them watch the card. Hook the thread (A). Right-click over the card and keep your other hand still.',
+    pay: 160,
+    beats: [
+      {
+        prompt: 'The ace of spades lies on the mat. Point at it with your show hand so they look.',
+        done: (p) => p.setupShare() > 0.5,
+      },
+      {
+        prompt: 'Hold A. Your other hand reaches over and hooks an invisible thread to the card.',
+        keys: ['Space', 'Hold A'],
+        done: (p) => p.hooked,
+      },
+      {
+        prompt: 'Hold your hand over the card and right-click to raise it. Do not move the other hand.',
+        keys: ['Right-click'],
+        done: (p) => p.revealed,
+      },
+    ],
+  },
+
+  'bullet-catch': {
+    id: 'bullet-catch',
+    name: 'The Bullet Catch',
+    effect: 'A marked bullet is fired at you and you catch it in your teeth.',
+    method: 'The marked bullet never went in the gun. You stole it and slipped it into your mouth while they looked anywhere but your face.',
+    heckle: 'He put it in his mouth before the shot! I saw him!',
+    setup(w) {
+      w.addObject('bullet', 'bullet', { type: 'show' });
+    },
+    setupObj: 'bullet',
+    loadInto: 'mouth',
+    reveal: { kind: 'face' },
+    success: (w) => inHolder(w, 'bullet', 'inside', 'mouth'),
+    fumble: 'Your mouth is empty. The audience is not impressed.',
+    goal: 'Show the marked bullet. Steal it (A). Get it into your mouth (S) unseen. Right-click for the shot.',
+    pay: 300,
+    beats: [
+      {
+        prompt: 'Flash the marked bullet. Every seat must see the mark.',
+        keys: ['Click'],
+        whisper: 'Two hundred people and the cameras. Do not talk before the load.',
+        done: (p) => p.flashes > 0 && p.setupShare() > 0.5,
+      },
+      {
+        prompt: 'Steal the bullet with A.',
+        keys: ['Hold A'],
+        done: (p) => inHolder(p.w, 'bullet', 'secret'),
+      },
+      {
+        prompt: 'Hold S to slip it into your mouth. Talking would bring every eye to your face, so throw a big flourish low and wide instead.',
+        keys: ['Click', 'Hold S'],
+        done: (p) => inHolder(p.w, 'bullet', 'inside', 'mouth'),
+      },
+      {
+        prompt: 'Right-click. The shot.',
         keys: ['Right-click'],
         done: (p) => p.revealed,
       },

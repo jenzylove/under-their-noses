@@ -320,6 +320,71 @@ export class Sfx {
     s.connect(f).connect(g).connect(this.out(0.9, 0.3));
   }
 
+  /** paper tearing: a ragged, crackling rip */
+  tear() {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const s = this.noise(0.4);
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.Q.value = 1.4;
+    f.frequency.setValueAtTime(1800, t);
+    f.frequency.linearRampToValueAtTime(3400, t + 0.3);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    // crackle: a jagged envelope
+    for (let i = 0; i < 14; i++) g.gain.setValueAtTime((0.05 + Math.random() * 0.13) * (1 - i / 16), t + i * 0.022);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+    s.connect(f).connect(g).connect(this.out(0.7, 0.25));
+  }
+
+  /** chrome rings meeting: a bright clang with a long shimmer */
+  clang() {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    for (const [fq, a] of [
+      [1240, 0.05],
+      [1873, 0.035],
+      [2711, 0.025],
+      [3920, 0.015],
+    ]) {
+      const o = ctx.createOscillator();
+      o.frequency.value = fq * (1 + (Math.random() - 0.5) * 0.004);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(a, t);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + 1.6);
+      o.connect(g).connect(this.out(0.8, 0.5));
+      o.start(t);
+      o.stop(t + 1.7);
+    }
+  }
+
+  /** a palm slammed on the table top */
+  slap() {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const s = this.noise(0.25);
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 900;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.5, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    s.connect(f).connect(g).connect(this.out(0.9, 0.35));
+    const o = ctx.createOscillator();
+    o.frequency.setValueAtTime(140, t);
+    o.frequency.exponentialRampToValueAtTime(55, t + 0.15);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(0.35, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    o.connect(og).connect(this.out(1, 0.2));
+    o.start(t);
+    o.stop(t + 0.25);
+  }
+
   /** a quiet cloth rustle under the secret move (only you hear it) */
   rustle(on: boolean) {
     if (!this.ctx || !on) return;

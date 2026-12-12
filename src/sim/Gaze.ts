@@ -64,10 +64,38 @@ export const SPOT_MAX = 0.3;
 /** suspicion gained per second with a secret move inside the gaze */
 export const SUSPICION_RATE = 1.5;
 const _r = new THREE.Vector3();
+// the table with its skirt: solid from the front and sides, open only at the back (your side)
+const TB_MIN = new THREE.Vector3(-0.59, 0, -0.68);
+const TB_MAX = new THREE.Vector3(0.59, 0.96, -0.05);
+/** does the line of sight from the eye to the point pass through the draped table? */
+export function behindTable(eye: THREE.Vector3, pt: THREE.Vector3) {
+  let t0 = 0,
+    t1 = 1;
+  for (const ax of ['x', 'y', 'z'] as const) {
+    const d = pt[ax] - eye[ax];
+    const lo = TB_MIN[ax],
+      hi = TB_MAX[ax];
+    if (Math.abs(d) < 1e-9) {
+      if (eye[ax] < lo || eye[ax] > hi) return false;
+      continue;
+    }
+    let a = (lo - eye[ax]) / d,
+      b = (hi - eye[ax]) / d;
+    if (a > b) [a, b] = [b, a];
+    t0 = Math.max(t0, a);
+    t1 = Math.min(t1, b);
+    if (t0 > t1) return false;
+  }
+  // entering through the open back face doesn't hide anything
+  const enterZ = eye.z + (pt.z - eye.z) * t0;
+  return t0 < 0.999 && !(Math.abs(enterZ - TB_MAX.z) < 1e-4 && eye.z > TB_MAX.z);
+}
+
 function seesPoint(eye: THREE.Vector3, dir: THREE.Vector3, pt: THREE.Vector3, half: number, cap: number) {
   _r.copy(pt).sub(eye);
   const along = _r.dot(dir);
   if (along <= 0) return false;
+  if (behindTable(eye, pt)) return false;
   const off = Math.sqrt(Math.max(0, _r.lengthSq() - along * along));
   return off < Math.min(Math.tan(half) * along, cap);
 }
