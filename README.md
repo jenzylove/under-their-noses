@@ -40,14 +40,29 @@ After every trick you can watch it again from any seat in the house, or from the
 
 ## Optional baked assets
 
-The game is complete without these. Both scripts run once on your own machine, write files into `public/`, and the next build includes them. The game never calls either service.
+The game is complete without these. Out of the box everything you see is drawn by the game itself: the painted faces, the outfits, the damask walls, the props, and the sound is synthesised. The three scripts below run once on your own machine, write files into `public/`, and the next build swaps them in where they exist. The game never calls any of these services and the build carries no key.
 
 Put the keys in a `.env` file at the repo root (it is git-ignored):
 
 ```
+FAL_KEY=...
 ELEVENLABS_API_KEY=...
 MESHY_API_KEY=...
 ```
+
+### Faces, wallpaper and cloth (fal)
+
+```
+npm run bake:art -- --list          # every prompt
+npm run bake:art                    # bakes what is missing into public/art/
+npm run bake:art -- --only=faces    # or wallpaper, or fabric
+```
+
+- **Faces:** 8 people times 4 moods (calm, smile, gasp, frown) into `public/art/faces/`. Each calm face comes from a text-to-image model (`fal-ai/flux/dev`) and the other moods are edits of that same picture (`fal-ai/flux-pro/kontext`), so a person keeps one face when they gasp. The game keeps every audience member's own skin tone and takes only the features from the pictures. All 32 must be there, or the game keeps its painted faces.
+- **Wallpaper:** one for the theatres and one for the cruise ship, into `public/art/set/`, in place of the drawn damask.
+- **Cloth:** a grey wool weave laid over every outfit, into `public/art/set/fabric.jpg`.
+
+That is about 36 paid calls. Swap models with `FAL_IMAGE_MODEL` and `FAL_EDIT_MODEL`. Look at the faces before you build: re-bake one that has hair across it or eyes far off centre. Expect 3 to 6 MB.
 
 ### Voices (ElevenLabs)
 

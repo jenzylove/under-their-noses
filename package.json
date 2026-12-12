@@ -7,7 +7,8 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "bake:audio": "node scripts/bake-audio.mjs",
-    "bake:props": "node scripts/bake-props.mjs"
+    "bake:props": "node scripts/bake-props.mjs",
+    "bake:art": "node scripts/bake-art.mjs"
   },
   "keywords": [],
   "author": "",

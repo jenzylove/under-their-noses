@@ -180,3 +180,54 @@ export function brushedNoise(size = 256, seed = 1) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
+
+/** theatre wallpaper: a damask lattice in two reds, tiling */
+export function damask(base = '#3a0c10', ink = 'rgba(255,150,120,0.10)', gilt = 'rgba(230,180,100,0.16)') {
+  const S = 256;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const c = cv.getContext('2d')!;
+  c.fillStyle = base;
+  c.fillRect(0, 0, S, S);
+  const motif = (cx: number, cy: number) => {
+    c.save();
+    c.translate(cx, cy);
+    c.fillStyle = ink;
+    for (let k = 0; k < 2; k++) {
+      c.save();
+      c.scale(k ? -1 : 1, 1);
+      c.beginPath();
+      c.moveTo(0, -56);
+      c.bezierCurveTo(30, -40, 34, -8, 10, 0);
+      c.bezierCurveTo(34, 8, 30, 40, 0, 56);
+      c.bezierCurveTo(14, 30, 12, 12, 0, 6);
+      c.bezierCurveTo(12, -12, 14, -30, 0, -56);
+      c.fill();
+      c.beginPath();
+      c.ellipse(22, -26, 6, 12, 0.6, 0, Math.PI * 2);
+      c.ellipse(22, 26, 6, 12, -0.6, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+    c.fillStyle = gilt;
+    c.beginPath();
+    c.arc(0, 0, 5, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  };
+  for (const [x, y] of [[0, 0], [S, 0], [0, S], [S, S], [S / 2, S / 2]]) motif(x, y);
+  c.strokeStyle = gilt;
+  c.lineWidth = 1;
+  c.beginPath();
+  c.moveTo(S / 2, 0);
+  c.lineTo(S, S / 2);
+  c.lineTo(S / 2, S);
+  c.lineTo(0, S / 2);
+  c.closePath();
+  c.stroke();
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}

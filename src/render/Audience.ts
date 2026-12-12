@@ -3,6 +3,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { SPOT_MAX, CONE_HALF, GazeSim, Person } from '../sim/Gaze';
 import { CrowdType } from '../game/venues';
 import { rng, clamp } from '../util';
+import { optionalArtTexture, meanLinear } from './art';
+import { outfitAtlas, outfitMaterial, OUTFITS } from './Outfits';
+import { proceduralFaceAtlas, bakedFaceAtlas, faceMaterial, EXPR, LOOK_FEMININE, LOOK_OLD, LOOK_BEARD } from './Faces';
 
 const TYPE_COLOR: Record<CrowdType, THREE.Color> = {
   casual: new THREE.Color(1.0, 0.84, 0.58),
@@ -14,6 +17,7 @@ const TYPE_COLOR: Record<CrowdType, THREE.Color> = {
   camera: new THREE.Color(1.0, 0.1, 0.1),
 };
 const HOT = new THREE.Color(1.0, 0.12, 0.05);
+const HEAD_SCALE = 1.22;
 
 /** Beam geometry: a ring strip with (along, angle) attributes; the shader builds it per instance. */
 function beamGeometry(seg = 10, len = 8) {
@@ -103,6 +107,13 @@ export class AudienceView {
   hands: THREE.InstancedMesh;
   hair: { style: HairStyle; mesh: THREE.InstancedMesh }[] = [];
   private hairOf: Int8Array;
+  private look: Int8Array;
+  private expr: Float32Array;
+  faceCell: THREE.InstancedBufferAttribute;
+  outfitUniforms: ReturnType<typeof outfitMaterial>;
+  faceUniforms: ReturnType<typeof faceMaterial>;
+  /** a baked atlas paints its own eyes: the modelled ones are hidden */
+  paintedEyes = false;
   eyes: THREE.InstancedMesh;
   pupils: THREE.InstancedMesh;
   glasses: THREE.InstancedMesh;
@@ -203,17 +214,47 @@ export class AudienceView {
     const cloth = lift(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82 }), 0.035);
     const skinMat = lift(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.55, sheen: 0.4, sheenColor: new THREE.Color(0xffb090) }), 0.06);
     const hairMat = lift(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, side: THREE.DoubleSide }), 0.03);
-    this.heads = new THREE.InstancedMesh(head, skinMat, n);
-    this.bodies = new THREE.InstancedMesh(body, cloth, n);
+    // each head carries a painted face: which face, and which expression right now
+    this.faceCell = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2);
+    this.faceCell.setUsage(THREE.DynamicDrawUsage);
+    head.setAttribute('faceCell', this.faceCell);
+    const faceMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.5, sheen: 0.4, sheenColor: new THREE.Color(0xffb090) });
+    this.faceUniforms = faceMaterial(faceMat, proceduralFaceAtlas(), 0.07);
+    bakedFaceAtlas().then((t) => {
+      if (!t) return;
+      this.faceUniforms.uFace.value = t.tex;
+      this.faceUniforms.uFaceSkin.value.copy(t.skin);
+      this.faceUniforms.uFaceMode.value = 1;
+      this.paintedEyes = true;
+    });
+    this.heads = new THREE.InstancedMesh(head, faceMat, n);
+    // what they wear: a suit, a sweater, a dress... painted over the front of the body
+    const outfitAttr = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
+    const skinAttr = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+    body.setAttribute('outfit', outfitAttr);
+    body.setAttribute('skinTone', skinAttr);
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78 });
+    this.outfitUniforms = outfitMaterial(bodyMat, outfitAtlas(), 0.05);
+    // a baked cloth weave (public/art/set/fabric) gives every outfit a real texture when present
+    optionalArtTexture('art/set/fabric').then((t) => {
+      if (!t) return;
+      this.outfitUniforms.uFabric.value = t;
+      this.outfitUniforms.uFabricGain.value = 1 / meanLinear(t);
+      this.outfitUniforms.uUseFabric.value = 1;
+    });
+    this.bodies = new THREE.InstancedMesh(body, bodyMat, n);
     this.collars = new THREE.InstancedMesh(collarGeo, cloth, n);
     this.forearms = new THREE.InstancedMesh(fore, cloth, n * 2);
     this.hands = new THREE.InstancedMesh(hand, skinMat, n * 2);
     const skinTones = [0x3b2216, 0x5c3522, 0x7d4b31, 0x9a6a4c, 0xc4906c, 0xe0b496, 0x2b170e, 0x6e4128];
     const clothes = [0x16303e, 0x4a1620, 0x22382a, 0x54421e, 0x22222e, 0x5e2e1c, 0x2e2238, 0x141418, 0x3a3229, 0x1c2c3a, 0x52202e, 0x262626];
+    const shirtsLight = [0xf2eee6, 0xe8e0d0, 0xc8d6e6, 0xe6cccc, 0xf0e6cc, 0xd2dece, 0xffffff];
     const shirts = [0x6a645c, 0x60584e, 0x585f64, 0x665c50, 0x4c4438, 0x404b54];
     const hairCols = [0x0c0806, 0x1e130c, 0x3a2414, 0x5a3418, 0x6a5a48, 0x9a9088, 0x8a5a2a, 0xb08850];
     const hatCols = [0x1a1a1e, 0x3a2a1c, 0x5a4a38, 0x2a3440];
     this.hairOf = new Int8Array(n);
+    this.look = new Int8Array(n);
+    this.expr = new Float32Array(n);
     this.width = new Float32Array(n);
     const c = new THREE.Color();
     const skinOf: number[] = [];
@@ -241,13 +282,30 @@ export class AudienceView {
       if (p.type === 'camera') st = 'hat';
       this.hairOf[i] = HAIR_STYLES.indexOf(st);
       this.width[i] = 0.9 + R() * 0.22;
+      const pick = (a: number[]) => a[Math.floor(R() * a.length)];
+      const fem = st === 'long' || st === 'bun';
+      let lk = fem ? pick(LOOK_FEMININE) : st === 'bald' ? pick([...LOOK_OLD, ...LOOK_BEARD]) : pick([1, 3, 7, 4, 6, 2]);
+      if (p.type === 'kid') lk = pick([0, 2]);
+      if (p.type === 'sceptic') lk = 4;
+      this.look[i] = lk;
+      this.faceCell.setXY(i, 0, lk);
+      const pickO = (a: number[]) => a[Math.floor(R() * a.length)];
+      let o: number = fem ? pickO([OUTFITS.dress, OUTFITS.dress, OUTFITS.cardigan, OUTFITS.sweater, OUTFITS.turtleneck, OUTFITS.suitOpen]) : pickO([OUTFITS.suitTie, OUTFITS.suitOpen, OUTFITS.suitOpen, OUTFITS.sweater, OUTFITS.cardigan, OUTFITS.turtleneck]);
+      if (p.type === 'kid') o = pickO([OUTFITS.sweater, OUTFITS.turtleneck]);
+      if (p.type === 'sceptic' || p.type === 'rival') o = OUTFITS.suitTie;
+      if (p.type === 'camera') o = OUTFITS.sweater;
+      c.setHex(shirtsLight[Math.floor(R() * shirtsLight.length)]);
+      outfitAttr.setXYZW(i, o, c.r, c.g, c.b);
+      c.setHex(sk);
+      skinAttr.setXYZ(i, c.r, c.g, c.b);
     }
     for (const st of HAIR_STYLES) {
       const g = hairGeometry(st);
       if (!g) continue;
       const mesh = new THREE.InstancedMesh(g, hairMat, n);
       for (let i = 0; i < n; i++) {
-        c.setHex(st === 'hat' ? hatCols[i % hatCols.length] : hairCols[Math.floor(R() * hairCols.length)]);
+        const grey = LOOK_OLD.includes(this.look[i]);
+        c.setHex(st === 'hat' ? hatCols[i % hatCols.length] : grey ? [0x9a9088, 0xb8b0a8, 0x6a5a48][i % 3] : hairCols[Math.floor(R() * 6)]);
         mesh.setColorAt(i, c);
       }
       mesh.instanceColor!.needsUpdate = true;
@@ -413,7 +471,7 @@ export class AudienceView {
     this.pools.renderOrder = 11;
     this.beams.add(this.pools);
 
-    this.group.add(this.bodies, this.collars, this.forearms, this.hands, this.heads, ...this.hair.map((h) => h.mesh), this.eyes, this.pupils, this.glasses, this.phones, this.beams);
+    this.group.add(this.bodies, this.forearms, this.hands, this.heads, ...this.hair.map((h) => h.mesh), this.eyes, this.pupils, this.glasses, this.phones, this.beams);
   }
 
   update(dt: number) {
@@ -485,20 +543,33 @@ export class AudienceView {
         s.set(sc * this.width[i], sc, sc);
       }
       q.setFromEuler(e.set(this.headPitch[i] + this.lean[i] * 0.2, seat.yaw + this.headYaw[i], 0, 'YXZ'));
-      s.setScalar(sc);
+      // stylised: heads a size up, so faces read from the stage
+      const hsc = sc * HEAD_SCALE;
+      pos.y += 0.03 * sc;
+      s.setScalar(hsc);
       m.compose(pos, q, s);
       this.heads.setMatrixAt(i, m);
+      // the face follows the moment: a gasp, a laugh, a narrowed look, or calm
+      let ex: number = EXPR.neutral;
+      if (this.gasp > 0.28 && p.heat > 0.1) ex = EXPR.gasp;
+      else if (this.applause > 0.2 || (p.amazed && this.gasp > 0.05)) ex = EXPR.smile;
+      else if (p.suspicion > 0.2 || p.type === 'sceptic' || p.type === 'rival' || heckle) ex = EXPR.frown;
+      else if (p.type === 'kid' || (this.engage > 0 && p.heat > 0.6)) ex = EXPR.smile;
+      if (this.faceCell.getX(i) !== ex) {
+        this.faceCell.setX(i, ex);
+        this.faceCell.needsUpdate = true;
+      }
       const hs = this.hairOf[i];
       for (const h of this.hair) h.mesh.setMatrixAt(i, HAIR_STYLES[hs] === h.style ? m : zero);
       this.glasses.setMatrixAt(i, p.type === 'sceptic' || p.type === 'rival' ? m : zero);
       // eyes ride the head
       for (let k2 = 0; k2 < 2; k2++) {
-        tmp.set(k2 ? 0.034 : -0.034, 0.014, 0.09).multiplyScalar(sc).applyQuaternion(q).add(pos);
+        tmp.set(k2 ? 0.034 : -0.034, 0.014, 0.09).multiplyScalar(hsc).applyQuaternion(q).add(pos);
         m.compose(tmp, q, s);
-        this.eyes.setMatrixAt(i * 2 + k2, m);
-        tmp.set(k2 ? 0.034 : -0.034, 0.014, 0.0985).multiplyScalar(sc).applyQuaternion(q).add(pos);
+        this.eyes.setMatrixAt(i * 2 + k2, this.paintedEyes ? zero : m);
+        tmp.set(k2 ? 0.034 : -0.034, 0.014, 0.0985).multiplyScalar(hsc).applyQuaternion(q).add(pos);
         m.compose(tmp, q, s);
-        this.pupils.setMatrixAt(i * 2 + k2, m);
+        this.pupils.setMatrixAt(i * 2 + k2, this.paintedEyes ? zero : m);
       }
       if ((p.type === 'filmer' || p.type === 'camera') && phone < this.phones.count) {
         tmp.set(0.02, -0.05, 0.3).applyQuaternion(q).add(pos);
@@ -506,7 +577,7 @@ export class AudienceView {
         this.phones.setMatrixAt(phone++, m);
       }
       // ---- beam ----
-      const eye = tmp.set(0, 0.014, 0.1).multiplyScalar(sc).applyQuaternion(q).add(pos);
+      const eye = tmp.set(0, 0.014, 0.1).multiplyScalar(hsc).applyQuaternion(q).add(pos);
       if (this.eyePos.length !== sim.size * 3) this.eyePos = new Float32Array(sim.size * 3);
       this.eyePos[i * 3] = eye.x;
       this.eyePos[i * 3 + 1] = eye.y;

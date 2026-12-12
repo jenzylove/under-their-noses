@@ -3,7 +3,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { Venue } from '../game/venues';
 import { HouseCurtain, Drape, velvet } from './Curtain';
 import { hazeCone, aimCone, dustMotes } from './Volumetric';
-import { stageBoards, radialSprite, brushedNoise } from './textures';
+import { optionalArtTexture } from './art';
+import { stageBoards, radialSprite, brushedNoise, damask } from './textures';
 import { rng } from '../util';
 
 export const TABLE_TOP = 0.96;
@@ -111,34 +112,7 @@ export class Theatre {
       this.curtain.group.position.set(0, 0, -1.5);
       g.add(this.curtain.group);
 
-      // the house: dark walls, a balcony lip, exit signs
-      const wallMat = new THREE.MeshStandardMaterial({ color: 0x1b0c0c, roughness: 0.9 });
-      for (const side of [-1, 1]) {
-        const wall = new THREE.Mesh(new THREE.PlaneGeometry(24, 12), wallMat);
-        wall.position.set(side * 7.5, 2, -13);
-        wall.rotation.y = -side * Math.PI / 2;
-        g.add(wall);
-        const exit = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.18), new THREE.MeshBasicMaterial({ color: 0x40ff7a }));
-        exit.position.set(side * 7.45, 2.6, -6);
-        exit.rotation.y = -side * Math.PI / 2;
-        g.add(exit);
-        // sconces
-        for (let k = 0; k < 3; k++) {
-          const sc = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffb060 }));
-          sc.position.set(side * 7.4, 3.0, -4 - k * 5);
-          g.add(sc);
-        }
-      }
-      const balc = new THREE.Mesh(new THREE.BoxGeometry(15, 0.5, 0.4), new THREE.MeshStandardMaterial({ color: 0x2a1410, roughness: 0.7 }));
-      balc.position.set(0, 4.6, -15);
-      g.add(balc);
-      const balcGold = new THREE.Mesh(new THREE.BoxGeometry(15, 0.04, 0.42), gold);
-      balcGold.position.set(0, 4.85, -15);
-      g.add(balcGold);
-      // the booth window where the follow spot lives
-      const booth = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.6), new THREE.MeshBasicMaterial({ color: 0xffe2b8 }));
-      booth.position.set(0, 6.2, -17.9);
-      g.add(booth);
+      this.makeHouse(g, gold, red);
     } else {
       this.dressOpenVenue(g, gold);
     }
@@ -195,6 +169,159 @@ export class Theatre {
       this.bigScreen = scr;
       g.add(scr);
     }
+  }
+
+  /** the auditorium: papered walls with boxes and sconces, a balcony with lamps, and a warm wash over the seats */
+  private makeHouse(g: THREE.Group, gold: THREE.Material, red: THREE.Material) {
+    const vk = this.venue.kind;
+    const paper = damask(vk === 'cruise' ? '#0c1c34' : '#3a0c10', vk === 'cruise' ? 'rgba(140,180,255,0.10)' : 'rgba(255,150,120,0.10)');
+    paper.repeat.set(9, 3);
+    const wallMat = new THREE.MeshStandardMaterial({ map: paper, roughness: 0.85, color: 0xffffff });
+    // a baked wallpaper (public/art/set/wallpaper-<kind>) replaces the drawn damask when present
+    optionalArtTexture(`art/set/wallpaper-${vk === 'cruise' ? 'cruise' : 'theatre'}`, [6, 2]).then((t) => {
+      if (!t) return;
+      wallMat.map = t;
+      wallMat.needsUpdate = true;
+    });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x2a140c, roughness: 0.55 });
+    const glow = new THREE.MeshBasicMaterial({ color: 0xffd9a0 });
+    const shade = new THREE.MeshStandardMaterial({ color: 0xf0c890, emissive: 0xff9a40, emissiveIntensity: 1.2, roughness: 0.6, side: THREE.DoubleSide });
+    const halo = radialSprite(64, 'rgba(255,190,120,0.55)', 'rgba(255,150,80,0)');
+    const haloMat = new THREE.SpriteMaterial({ map: halo, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+    const X = 5.2;
+    for (const side of [-1, 1]) {
+      const wall = new THREE.Mesh(new THREE.PlaneGeometry(20, 7), wallMat);
+      wall.position.set(side * X, 2.6, -8);
+      wall.rotation.y = -side * Math.PI / 2;
+      g.add(wall);
+      const dado = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.1, 20), woodMat);
+      dado.position.set(side * (X - 0.04), 0.1, -8);
+      g.add(dado);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 20), gold);
+      rail.position.set(side * (X - 0.06), 0.68, -8);
+      g.add(rail);
+      const turn = side < 0 ? -Math.PI / 2 : Math.PI / 2; // local -z points into the room
+      // two opera boxes on each wall
+      for (const bz of [-4.6, -7.8]) {
+        const box = new THREE.Group();
+        const back = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.5, 0.06), red);
+        back.position.set(0, 0.55, 0.02);
+        box.add(back);
+        const arc = Math.PI - 0.7;
+        const frontGeo = new THREE.CylinderGeometry(1.1, 1.1, 0.6, 28, 1, true, Math.PI * 0.5 + 0.35, arc);
+        frontGeo.scale(1, 1, 0.55);
+        frontGeo.translate(0, -0.15, 0.2);
+        box.add(new THREE.Mesh(frontGeo, new THREE.MeshStandardMaterial({ color: 0x3a1a10, roughness: 0.6, side: THREE.DoubleSide })));
+        for (const y of [0.15, -0.45]) {
+          const lg = new THREE.TorusGeometry(1.1, 0.025, 8, 32, arc);
+          lg.rotateZ(-Math.PI + 0.35);
+          lg.rotateX(Math.PI / 2);
+          lg.scale(1, 1, 0.55);
+          lg.translate(0, y, 0.2);
+          box.add(new THREE.Mesh(lg, gold));
+        }
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), glow);
+        lamp.position.set(0, 0.9, -0.15);
+        box.add(lamp);
+        const sp = new THREE.Sprite(haloMat);
+        sp.scale.setScalar(1.6);
+        sp.position.set(0, 0.85, -0.1);
+        box.add(sp);
+        box.position.set(side * (X - 0.05), 2.5, bz);
+        box.rotation.y = turn;
+        g.add(box);
+      }
+      // sconces between the boxes, with their light on the paper
+      for (const sz of [-3.0, -6.2, -9.4, -12.6]) {
+        const sc = new THREE.Group();
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 6), gold);
+        arm.rotation.x = Math.PI / 2;
+        arm.position.z = -0.11;
+        sc.add(arm);
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.05, 0.14, 16, 1, true), shade);
+        cup.position.set(0, 0.08, -0.22);
+        sc.add(cup);
+        const sp = new THREE.Sprite(haloMat);
+        sp.scale.set(1.3, 1.5, 1);
+        sp.position.set(0, 0.12, -0.08);
+        sc.add(sp);
+        sc.position.set(side * (X - 0.02), 2.0, sz);
+        sc.rotation.y = turn;
+        g.add(sc);
+      }
+    }
+    // balcony: a curved gilded front with a row of lamps, and the dark under it
+    const bz = -11.2;
+    const balcFront = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 0.75, 64, 1, true, Math.PI - 0.38, 0.76), new THREE.MeshStandardMaterial({ color: 0x3a1a10, roughness: 0.55, side: THREE.DoubleSide }));
+    balcFront.position.set(0, 3.55, bz - 14 + 0.0);
+    balcFront.rotation.y = Math.PI;
+    g.add(balcFront);
+    for (const y of [3.18, 3.92]) {
+      const lg = new THREE.TorusGeometry(14, 0.035, 8, 96, 0.76);
+      lg.rotateZ(Math.PI / 2 - 0.38);
+      lg.rotateX(Math.PI / 2);
+      lg.translate(0, y, bz - 14);
+      g.add(new THREE.Mesh(lg, gold));
+    }
+    for (let i = 0; i < 11; i++) {
+      const a = -0.34 + (i / 10) * 0.68;
+      const lp = new THREE.Vector3(Math.sin(a) * 14.05, 3.55, bz - 14 + Math.cos(a) * 14.05);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), glow);
+      lamp.position.copy(lp);
+      g.add(lamp);
+      const sp = new THREE.Sprite(haloMat);
+      sp.scale.setScalar(0.9);
+      sp.position.copy(lp);
+      g.add(sp);
+    }
+    const under = new THREE.Mesh(new THREE.PlaneGeometry(11, 3), new THREE.MeshStandardMaterial({ color: 0x100606, roughness: 0.9 }));
+    under.position.set(0, 3.15, bz - 1.4);
+    under.rotation.x = Math.PI / 2;
+    g.add(under);
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(11, 7), wallMat);
+    backWall.position.set(0, 2.6, -15.5);
+    g.add(backWall);
+    // the booth window where the follow spot lives
+    const booth = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.6), new THREE.MeshBasicMaterial({ color: 0xffe2b8 }));
+    booth.position.set(0, 5.6, -15.45);
+    g.add(booth);
+    // exit signs
+    for (const side of [-1, 1]) {
+      const exit = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.15), new THREE.MeshBasicMaterial({ color: 0x40ff7a }));
+      exit.position.set(side * 3.6, 2.9, -15.44);
+      g.add(exit);
+    }
+    // step lights at the end of every row, down both aisles
+    const rows = new Map<number, { min: number; max: number; z: number; y: number }>();
+    for (const st of this.venue.seats) {
+      const r = rows.get(st.row) ?? { min: 1e9, max: -1e9, z: 0, y: 0 };
+      if (st.head.x < r.min) r.min = st.head.x;
+      if (st.head.x > r.max) r.max = st.head.x;
+      r.z = st.head.z;
+      r.y = st.head.y;
+      rows.set(st.row, r);
+    }
+    const stepGeo = new THREE.BoxGeometry(0.12, 0.04, 0.03);
+    const stepMat = new THREE.MeshBasicMaterial({ color: 0xffc888 });
+    for (const r of rows.values()) {
+      for (const x of [r.min - 0.5, r.max + 0.5]) {
+        const lamp = new THREE.Mesh(stepGeo, stepMat);
+        lamp.position.set(x, r.y - 1.05, r.z + 0.05);
+        g.add(lamp);
+        const sp = new THREE.Sprite(haloMat);
+        sp.scale.set(0.7, 0.35, 1);
+        sp.position.set(x, r.y - 1.1, r.z + 0.1);
+        g.add(sp);
+      }
+    }
+    // a warm wash from the front-of-house bar over the seats: the house lights at half
+    const wash = new THREE.SpotLight(0xffc890, 60, 0, 0.62, 0.9, 1.4);
+    wash.position.set(0, 5.2, -1.6);
+    wash.target.position.set(0, 0.6, -7.5);
+    g.add(wash, wash.target);
+    const fill = new THREE.PointLight(0xff9a60, 6, 14, 1.6);
+    fill.position.set(0, 3.2, -9);
+    g.add(fill);
   }
 
   private addFootlights(g: THREE.Group) {
