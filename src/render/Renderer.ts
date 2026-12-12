@@ -49,6 +49,7 @@ export class Renderer {
     const dpr = Math.min(window.devicePixelRatio || 1, q === 'high' ? 1.5 : q === 'medium' ? 1.0 : 0.75);
     this.renderer.setPixelRatio(dpr);
     this.renderer.shadowMap.enabled = q !== 'low';
+    this.bloom.resolution.scale = q === 'low' ? 0.5 : 1;
     this.resize();
   }
   get q() {

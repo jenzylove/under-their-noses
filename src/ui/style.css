@@ -189,3 +189,14 @@ body.replaying #ui .trick, body.replaying #ui .house, body.replaying #ui .prompt
 .green footer .reset { border-color: rgba(255, 255, 255, 0.16); color: rgba(243, 234, 219, 0.5); }
 .green footer .reset:hover { background: rgba(255, 74, 58, 0.8); color: #fff; }
 @media (max-width: 900px) { .green .cols { grid-template-columns: 1fr; } }
+
+.fps {
+  position: fixed;
+  left: 10px;
+  bottom: 8px;
+  z-index: 50;
+  font: 500 11px/1 Inter, sans-serif;
+  letter-spacing: 0.04em;
+  color: rgba(255, 240, 220, 0.6);
+  pointer-events: none;
+}

@@ -25,6 +25,7 @@ import { GIMMICKS, type GimmickId } from './game/Gimmicks';
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('gl') as HTMLCanvasElement;
 const r = new Renderer(canvas);
+(window as any).__r = r;
 const venues = makeVenues();
 let venue = venues.find((x) => x.id === (params.get('venue') ?? 'palace')) ?? venues[0];
 let w = new World(venue);
@@ -297,11 +298,43 @@ function step(raw: number) {
 (window as any).__step = (sec: number) => {
   for (let t = 0; t < sec; t += 1 / 60) step(1 / 60);
 };
+// keep the show smooth on an ordinary laptop: if the frame rate sags, drop the
+// pixel ratio, then shadows and half the bloom. ?q=high|medium|low pins it.
+const gov = { acc: 0, n: 0, settle: 3, locked: params.has('q') };
+const fpsEl = params.has('fps') ? document.body.appendChild(Object.assign(document.createElement('div'), { className: 'fps' })) : null;
+function govern(dt: number) {
+  if (dt > 1) return; // a hidden tab, not the steady rate
+  gov.acc += dt;
+  gov.n++;
+  if (gov.n < 90) return;
+  const fps = gov.n / gov.acc;
+  gov.acc = 0;
+  gov.n = 0;
+  if (fpsEl) fpsEl.textContent = `${fps.toFixed(0)} fps · ${r.q}`;
+  if (gov.locked || replay) return;
+  if (gov.settle > 0) return;
+  if (fps < 50 && r.q !== 'low') {
+    const next = r.q === 'high' ? 'medium' : 'low';
+    r.setQuality(next);
+    fit();
+    // shadows off means new shaders: rebuild them once now
+    if (next === 'low')
+      w.scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+        if (Array.isArray(m)) m.forEach((x) => (x.needsUpdate = true));
+        else if (m) m.needsUpdate = true;
+      });
+    gov.settle = 2;
+  }
+}
 function frame(now: number) {
-  const raw = Math.min(0.05, (now - last) / 1000);
+  const dtRaw = (now - last) / 1000;
+  const raw = Math.min(0.05, dtRaw);
   last = now;
+  gov.settle -= raw;
+  govern(dtRaw);
   step(raw);
-  if (w.feed && frames % 2 === 0) r.renderTo(w.feed.rt, w.scene, w.feed.cam, w.feed.screens);
+  if (w.feed && frames % (r.q === 'low' ? 3 : 2) === 0) r.renderTo(w.feed.rt, w.scene, w.feed.cam, w.feed.screens);
   r.render(w.scene, replay ? replay.camera : w.camera, raw);
   if (replay && clip.active) clip.frame(canvas, clipLabel(), replay.circled, replay.circledAge);
   hud.moveCursor(px.x, px.y, show.state !== 'trick' || !!replay);
