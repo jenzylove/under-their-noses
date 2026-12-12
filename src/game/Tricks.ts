@@ -101,12 +101,12 @@ export const TRICKS: Record<string, TrickDef> = {
         done: (p) => p.flashes >= 1 && p.setupShare() >= 0.6,
       },
       {
-        prompt: 'Tap Space to talk. Eyes go to your face.',
+        prompt: 'Rest your hand low on the table, keep it still, and tap Space to talk. Every line jumps to your face.',
         keys: ['Space'],
         done: (p) => p.talks >= 1,
       },
       {
-        prompt: 'While their eyes are up, keep your hand low and hold A. Your other hand takes the coin.',
+        prompt: 'Their eyes are on your face. Hold A without moving: your secret hand takes the coin.',
         keys: ['Hold A'],
         done: (p) => inHolder(p.w, 'coin', 'secret'),
       },

@@ -139,6 +139,8 @@ export class GazeSim {
   setupIds = new Set<string>();
   setupActive = false;
   caughtThisTrick = 0;
+  /** how many pairs of eyes are on the secret move right now */
+  seeing = 0;
   /** catches only count while a trick is live */
   secretLive = true;
   /** the spotlight darkens the rest of the stage: far eyes resolve less */
@@ -220,6 +222,7 @@ export class GazeSim {
     this.popularity.clear();
     const secret = this.secretPoint;
     let caughtNow = 0;
+    let seeing = 0;
     // a gimmick going off right now: even a sceptic's habits wait a beat
     let spectacle = false;
     for (const t of targets) if (t.lure && (t.flashAge < 0.9 || t.soundAge < 0.9)) spectacle = true;
@@ -306,6 +309,7 @@ export class GazeSim {
         }
       }
       const wasCaught = p.caught;
+      if (inCone) seeing++;
       if (inCone) {
         const rate = SUSPICION_RATE * (p.type === 'kid' ? 1.3 : 1) * this.watchfulness;
         p.suspicion += rate * dt;
@@ -321,6 +325,7 @@ export class GazeSim {
       const targetHeat = p.caught ? 1 : Math.min(1, p.suspicion / CATCH_AT);
       p.heat += (targetHeat - p.heat) * (1 - Math.exp(-10 * dt));
     }
+    this.seeing = seeing;
     void now;
     void _q;
     return caughtNow;

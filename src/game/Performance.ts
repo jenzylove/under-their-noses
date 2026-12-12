@@ -537,6 +537,7 @@ export class Performance {
     } else if (landed) {
       sfx.gasp(0.6 + share);
       w.audience.applause = 0.3 + share;
+      w.audience.gasp = Math.min(1, 0.5 + share * 0.6);
     } else {
       sfx.groan();
       w.audience.applause = 0.15;

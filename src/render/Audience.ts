@@ -40,83 +40,236 @@ function beamGeometry(seg = 10, len = 8) {
   return g;
 }
 
+/** soft light of their own: the stage spills onto the front of the house, so lift what the instance color says */
+function lift<T extends THREE.Material>(m: T, k: number): T {
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * ${k.toFixed(3)};`);
+  };
+  m.customProgramCacheKey = () => 'lift' + k;
+  return m;
+}
+
+const HAIR_STYLES = ['short', 'long', 'afro', 'bun', 'hat', 'bald'] as const;
+type HairStyle = (typeof HAIR_STYLES)[number];
+
+function hairGeometry(style: HairStyle): THREE.BufferGeometry | null {
+  const cap = () => {
+    const g = new THREE.SphereGeometry(0.108, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.55);
+    g.scale(0.93, 1.12, 1.03);
+    g.translate(0, 0.006, -0.008);
+    return g;
+  };
+  switch (style) {
+    case 'short':
+      return cap();
+    case 'long': {
+      const back = new THREE.CylinderGeometry(0.098, 0.12, 0.27, 18, 1, true, Math.PI * 0.42, Math.PI * 1.16);
+      back.translate(0, -0.07, -0.012);
+      return mergeGeometries([cap(), back])!;
+    }
+    case 'afro': {
+      const g = new THREE.SphereGeometry(0.14, 20, 14);
+      g.scale(1.02, 0.92, 1);
+      g.translate(0, 0.05, -0.03);
+      return g;
+    }
+    case 'bun': {
+      const bun = new THREE.SphereGeometry(0.045, 12, 10);
+      bun.translate(0, 0.1, -0.085);
+      return mergeGeometries([cap(), bun])!;
+    }
+    case 'hat': {
+      const crown = new THREE.CylinderGeometry(0.088, 0.1, 0.085, 20);
+      crown.translate(0, 0.115, -0.005);
+      const brim = new THREE.CylinderGeometry(0.165, 0.165, 0.01, 24);
+      brim.translate(0, 0.075, 0);
+      const band = new THREE.CylinderGeometry(0.101, 0.101, 0.02, 20);
+      band.translate(0, 0.088, -0.005);
+      return mergeGeometries([crown, brim, band])!;
+    }
+    default:
+      return null;
+  }
+}
+
 export class AudienceView {
   group = new THREE.Group();
   heads: THREE.InstancedMesh;
   bodies: THREE.InstancedMesh;
+  /** a lighter shirt or blouse at the neck */
+  collars: THREE.InstancedMesh;
+  /** forearms and hands hinge at the elbow so people can clap and gasp */
+  forearms: THREE.InstancedMesh;
+  hands: THREE.InstancedMesh;
+  hair: { style: HairStyle; mesh: THREE.InstancedMesh }[] = [];
+  private hairOf: Int8Array;
   eyes: THREE.InstancedMesh;
+  pupils: THREE.InstancedMesh;
+  glasses: THREE.InstancedMesh;
   phones: THREE.InstancedMesh;
   seats: THREE.InstancedMesh | null = null;
   beams: THREE.Mesh;
+  /** where each gaze lands: a soft pool of light, so attention reads at a glance */
+  pools: THREE.Mesh;
   private bStart: THREE.InstancedBufferAttribute;
   private bEnd: THREE.InstancedBufferAttribute;
   private bColor: THREE.InstancedBufferAttribute;
   private bParams: THREE.InstancedBufferAttribute;
+  private pPos: THREE.InstancedBufferAttribute;
+  private pCol: THREE.InstancedBufferAttribute;
+  private pPar: THREE.InstancedBufferAttribute;
   private headYaw: Float32Array;
   private headPitch: Float32Array;
+  private lean: Float32Array;
+  private arm: Float32Array;
   private bob: Float32Array;
+  private width: Float32Array;
   showAll = false;
   /** a person not drawn (the replay camera sits in their seat) */
   hidden = -1;
   /** each person's eye position after the last update */
   eyePos: Float32Array = new Float32Array(0);
-  /** eye colors follow each person's type (call after a type changes) */
+  /** beam colors follow each person's type (call after a type changes) */
   refreshColors() {
-    const n = this.sim.people.length;
-    for (let i = 0; i < n * 2; i++) this.eyes.setColorAt(i, TYPE_COLOR[this.sim.people[i >> 1].type].clone().multiplyScalar(1.6));
-    this.eyes.instanceColor!.needsUpdate = true;
+    // types live on the beams and on a few props (glasses, a velvet jacket); nothing to recolor per frame
   }
-  /** 0..1, heads bounce when applauding */
+  /** 0..1, hands clap and heads bounce */
   applause = 0;
+  /** 0..1, a sharp intake of breath: hands fly up, heads go back */
+  gasp = 0;
+  /** 0..1, how far into the trick the house is: people lean in */
+  engage = 0;
   private t = 0;
   /** where the hands are, so beams near them are shown */
   focus: THREE.Vector3[] = [];
   beamMaster = 1;
   hecklers = new Set<number>();
   mat: THREE.ShaderMaterial;
+  poolMat: THREE.ShaderMaterial;
 
   constructor(public sim: GazeSim, showSeats: boolean) {
     const n = sim.size;
     const R = rng(5);
-    // a dark, soft silhouette: heads and shoulders
-    const headGeo = new THREE.SphereGeometry(0.105, 18, 14);
-    headGeo.scale(0.9, 1.12, 1.0);
-    const hair = new THREE.SphereGeometry(0.108, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55);
-    hair.scale(0.93, 1.12, 1.03);
-    hair.translate(0, 0.006, -0.008);
-    const head = mergeGeometries([headGeo, hair])!;
-    const shoulders = new THREE.CapsuleGeometry(0.16, 0.22, 6, 16);
+    // faces: a head with a nose and ears
+    const skull = new THREE.SphereGeometry(0.105, 20, 16);
+    skull.scale(0.9, 1.12, 1.0);
+    const nose = new THREE.SphereGeometry(0.02, 10, 8);
+    nose.scale(0.75, 1.1, 1.05);
+    nose.translate(0, -0.012, 0.1);
+    const ears: THREE.BufferGeometry[] = [];
+    for (const sx of [-1, 1]) {
+      const e = new THREE.SphereGeometry(0.022, 10, 8);
+      e.scale(0.45, 1.2, 0.8);
+      e.translate(sx * 0.094, -0.005, 0.0);
+      ears.push(e);
+    }
+    const head = mergeGeometries([skull, nose, ...ears])!;
+    // shoulders, chest and upper arms; the forearms are their own pieces
+    const shoulders = new THREE.CapsuleGeometry(0.115, 0.25, 6, 16);
     shoulders.rotateZ(Math.PI / 2);
-    shoulders.scale(1, 1, 0.55);
+    shoulders.scale(1, 1, 0.6);
     shoulders.translate(0, -0.27, 0);
     const neck = new THREE.CylinderGeometry(0.045, 0.055, 0.14, 12);
     neck.translate(0, -0.15, 0);
-    const chest = new THREE.CapsuleGeometry(0.17, 0.4, 6, 14);
-    chest.scale(1.05, 1, 0.58);
+    const chest = new THREE.CapsuleGeometry(0.17, 0.36, 6, 16);
+    chest.scale(1.05, 1, 0.6);
     chest.translate(0, -0.55, 0);
-    const body = mergeGeometries([shoulders, neck, chest])!;
+    const uppers: THREE.BufferGeometry[] = [];
+    for (const sx of [-1, 1]) {
+      const u = new THREE.CapsuleGeometry(0.052, 0.22, 4, 10);
+      u.rotateZ(sx * 0.12);
+      u.translate(sx * 0.222, -0.46, 0.0);
+      uppers.push(u);
+    }
+    const body = mergeGeometries([shoulders, neck, chest, ...uppers])!;
+    const fore = new THREE.CapsuleGeometry(0.044, 0.2, 4, 10);
+    fore.rotateX(Math.PI / 2);
+    fore.translate(0, 0, 0.12);
+    const hand = new THREE.SphereGeometry(0.042, 12, 8);
+    hand.scale(0.82, 0.5, 1.15);
+    hand.translate(0, 0, 0.27);
+    const v = new THREE.Shape();
+    // an open shirt neck: wide at the throat, closing to a point on the chest
+    v.moveTo(-0.058, 0);
+    v.quadraticCurveTo(0, 0.018, 0.058, 0);
+    v.lineTo(0.012, -0.09);
+    v.lineTo(0, -0.11);
+    v.lineTo(-0.012, -0.09);
+    v.closePath();
+    const collarGeo = new THREE.ShapeGeometry(v, 6);
+    collarGeo.rotateX(-0.5);
+    collarGeo.translate(0, -0.19, 0.072);
 
-    const silhouette = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, metalness: 0.0 });
-    this.heads = new THREE.InstancedMesh(head, silhouette, n);
-    this.bodies = new THREE.InstancedMesh(body, silhouette, n);
-    const skinTones = [0x3a2418, 0x5a3624, 0x7a4c34, 0x8e6248, 0x2a1810, 0x6a4430];
-    const clothes = [0x1a1c24, 0x281418, 0x161a16, 0x20202a, 0x2c2218, 0x101014, 0x3a1a22];
+    const cloth = lift(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82 }), 0.035);
+    const skinMat = lift(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.55, sheen: 0.4, sheenColor: new THREE.Color(0xffb090) }), 0.06);
+    const hairMat = lift(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, side: THREE.DoubleSide }), 0.03);
+    this.heads = new THREE.InstancedMesh(head, skinMat, n);
+    this.bodies = new THREE.InstancedMesh(body, cloth, n);
+    this.collars = new THREE.InstancedMesh(collarGeo, cloth, n);
+    this.forearms = new THREE.InstancedMesh(fore, cloth, n * 2);
+    this.hands = new THREE.InstancedMesh(hand, skinMat, n * 2);
+    const skinTones = [0x3b2216, 0x5c3522, 0x7d4b31, 0x9a6a4c, 0xc4906c, 0xe0b496, 0x2b170e, 0x6e4128];
+    const clothes = [0x16303e, 0x4a1620, 0x22382a, 0x54421e, 0x22222e, 0x5e2e1c, 0x2e2238, 0x141418, 0x3a3229, 0x1c2c3a, 0x52202e, 0x262626];
+    const shirts = [0x6a645c, 0x60584e, 0x585f64, 0x665c50, 0x4c4438, 0x404b54];
+    const hairCols = [0x0c0806, 0x1e130c, 0x3a2414, 0x5a3418, 0x6a5a48, 0x9a9088, 0x8a5a2a, 0xb08850];
+    const hatCols = [0x1a1a1e, 0x3a2a1c, 0x5a4a38, 0x2a3440];
+    this.hairOf = new Int8Array(n);
+    this.width = new Float32Array(n);
     const c = new THREE.Color();
+    const skinOf: number[] = [];
     for (let i = 0; i < n; i++) {
       const p = sim.people[i];
-      c.setHex(skinTones[Math.floor(R() * skinTones.length)]).multiplyScalar(0.55);
-      if (p.type === 'kid') c.multiplyScalar(1.3);
+      const sk = skinTones[Math.floor(R() * skinTones.length)];
+      skinOf.push(sk);
+      c.setHex(sk);
       this.heads.setColorAt(i, c);
-      c.setHex(clothes[Math.floor(R() * clothes.length)]).multiplyScalar(0.6);
-      if (p.type === 'kid') c.setHSL(R(), 0.55, 0.32);
+      let cl = clothes[Math.floor(R() * clothes.length)];
+      if (p.type === 'kid') cl = new THREE.Color().setHSL(R(), 0.5, 0.32).getHex();
+      if (p.type === 'rival') cl = 0x3c1452; // the velvet jacket
+      c.setHex(cl);
       this.bodies.setColorAt(i, c);
+      this.forearms.setColorAt(i * 2, c);
+      this.forearms.setColorAt(i * 2 + 1, c);
+      c.setHex(shirts[Math.floor(R() * shirts.length)]);
+      this.collars.setColorAt(i, c);
+      c.setHex(sk);
+      this.hands.setColorAt(i * 2, c);
+      this.hands.setColorAt(i * 2 + 1, c);
+      const r = R();
+      let st: HairStyle = r < 0.3 ? 'short' : r < 0.5 ? 'long' : r < 0.62 ? 'afro' : r < 0.74 ? 'bun' : r < 0.86 ? 'hat' : 'bald';
+      if (p.type === 'kid' && st === 'hat') st = 'short';
+      if (p.type === 'camera') st = 'hat';
+      this.hairOf[i] = HAIR_STYLES.indexOf(st);
+      this.width[i] = 0.9 + R() * 0.22;
     }
-    this.heads.instanceColor!.needsUpdate = true;
-    this.bodies.instanceColor!.needsUpdate = true;
+    for (const st of HAIR_STYLES) {
+      const g = hairGeometry(st);
+      if (!g) continue;
+      const mesh = new THREE.InstancedMesh(g, hairMat, n);
+      for (let i = 0; i < n; i++) {
+        c.setHex(st === 'hat' ? hatCols[i % hatCols.length] : hairCols[Math.floor(R() * hairCols.length)]);
+        mesh.setColorAt(i, c);
+      }
+      mesh.instanceColor!.needsUpdate = true;
+      this.hair.push({ style: st, mesh });
+    }
+    for (const m of [this.heads, this.bodies, this.collars, this.forearms, this.hands]) m.instanceColor!.needsUpdate = true;
 
-    // eyes: two tiny points of light each
-    this.eyes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.011, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), n * 2);
-    this.refreshColors();
+    // eyes: whites with a dark pupil that turns with the head
+    this.eyes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0125, 10, 8), new THREE.MeshStandardMaterial({ color: 0xece6da, roughness: 0.25, emissive: 0x2a2620 }), n * 2);
+    const pupil = new THREE.SphereGeometry(0.0068, 8, 6);
+    this.pupils = new THREE.InstancedMesh(pupil, new THREE.MeshBasicMaterial({ color: 0x120a06 }), n * 2);
+    // reading glasses: the sceptics and the rival
+    const lens: THREE.BufferGeometry[] = [];
+    for (const sx of [-1, 1]) {
+      const r = new THREE.TorusGeometry(0.022, 0.0035, 6, 16);
+      r.translate(sx * 0.034, 0.012, 0.106);
+      lens.push(r);
+    }
+    const bridge = new THREE.CylinderGeometry(0.003, 0.003, 0.024, 6);
+    bridge.rotateZ(Math.PI / 2);
+    bridge.translate(0, 0.016, 0.108);
+    this.glasses = new THREE.InstancedMesh(mergeGeometries([...lens, bridge])!, new THREE.MeshStandardMaterial({ color: 0xc8a050, metalness: 0.9, roughness: 0.3 }), n);
 
     // phones held up by filmers
     const filmers = sim.people.filter((p) => p.type === 'filmer' || p.type === 'camera').length;
@@ -125,11 +278,18 @@ export class AudienceView {
 
     this.headYaw = new Float32Array(n);
     this.headPitch = new Float32Array(n);
+    this.lean = new Float32Array(n);
+    this.arm = new Float32Array(n);
     this.bob = new Float32Array(n).map(() => R() * 10);
 
     if (showSeats) {
-      const seatGeo = mergeGeometries([new THREE.BoxGeometry(0.5, 0.62, 0.08).translate(0, 0.0, -0.12), new THREE.BoxGeometry(0.5, 0.1, 0.45).translate(0, -0.33, 0.06)])!;
-      this.seats = new THREE.InstancedMesh(seatGeo, new THREE.MeshPhysicalMaterial({ color: 0x3a0610, roughness: 0.9, sheen: 1, sheenColor: new THREE.Color(0x8a2030) }), n);
+      const seatGeo = mergeGeometries([
+        new THREE.BoxGeometry(0.5, 0.62, 0.08, 1, 1, 1).translate(0, 0.0, -0.12),
+        new THREE.BoxGeometry(0.5, 0.1, 0.45).translate(0, -0.33, 0.06),
+        new THREE.BoxGeometry(0.05, 0.05, 0.4).translate(0.255, -0.12, 0.04),
+        new THREE.BoxGeometry(0.05, 0.05, 0.4).translate(-0.255, -0.12, 0.04),
+      ])!;
+      this.seats = new THREE.InstancedMesh(seatGeo, new THREE.MeshPhysicalMaterial({ color: 0x5a0a16, roughness: 0.85, sheen: 1, sheenColor: new THREE.Color(0xc04050) }), n);
       const m = new THREE.Matrix4();
       for (let i = 0; i < n; i++) {
         const s = sim.people[i].seat;
@@ -142,6 +302,12 @@ export class AudienceView {
       }
       this.group.add(this.seats);
     }
+
+    // the stage spills warm light onto the front of the house (aimed away from the magician)
+    const spill = new THREE.SpotLight(0xffc48a, 7, 0, 1.05, 1, 2);
+    spill.position.set(0, 0.9, -1.05);
+    spill.target.position.set(0, 1.2, -9);
+    this.group.add(spill, spill.target);
 
     // ---- beams ----
     const g = beamGeometry();
@@ -170,7 +336,7 @@ export class AudienceView {
           vec3 d = iEnd - iStart; float L = length(d); vec3 f = d / max(L, 1e-4);
           vec3 up = abs(f.y) < 0.95 ? vec3(0.,1.,0.) : vec3(1.,0.,0.);
           vec3 u = normalize(cross(f, up)); vec3 v = cross(f, u);
-          float r = mix(0.012, iParams.y, along);
+          float r = mix(0.006, iParams.y * 0.7, along * along);
           vec3 n = cos(ang) * u + sin(ang) * v;
           vec3 p = iStart + f * (L * along) + n * r;
           vec4 w = modelMatrix * vec4(p, 1.);
@@ -184,20 +350,18 @@ export class AudienceView {
         varying vec3 vW; varying vec3 vS; varying vec3 vF; varying float vR;
         void main(){
           if (vI < 0.002) discard;
-          // distance from the camera ray to the beam's axis, relative to the beam radius:
-          // a soft volumetric core whatever angle we see it from
           vec3 D = normalize(vW - cameraPosition);
           vec3 c = cross(D, vF);
           float cl = length(c);
           float dist = cl > 0.03 ? abs(dot(vS - cameraPosition, c)) / cl : length(cross(vW - vS, vF));
           float x = clamp(dist / max(vR, 1e-4), 0.0, 1.0);
-          float core = pow(1.0 - x, 6.0);
-          float halo = (1.0 - x) * 0.14;
-          float fade = smoothstep(0.0, 0.06, vAlong) * (1.0 - smoothstep(0.88, 1.0, vAlong));
-          float dust = 0.72 + 0.28 * sin(vAlong * 38.0 - uTime * (2.0 + vSeed) + vSeed * 20.0);
-          float pulse = 1.0 + vHeat * 0.6 * sin(uTime * 14.0 + vSeed * 6.0);
-          // end-on beams cover a lot of screen: thin them out
-          float a = (core + halo) * fade * dust * vI * pulse * 0.5;
+          float core = pow(1.0 - x, 7.0);
+          float halo = (1.0 - x) * 0.1;
+          // a beam is born at the eye and fades before it lands: the pool marks where
+          float fade = smoothstep(0.0, 0.05, vAlong) * (1.0 - smoothstep(0.6, 0.97, vAlong));
+          float dust = 0.78 + 0.22 * sin(vAlong * 30.0 - uTime * (1.6 + vSeed) + vSeed * 20.0);
+          float pulse = 1.0 + vHeat * 0.7 * sin(uTime * 12.0 + vSeed * 6.0);
+          float a = (core + halo) * fade * dust * vI * pulse * (0.55 + 0.5 * vHeat);
           gl_FragColor = vec4(vColor * a, a);
         }`,
     });
@@ -207,24 +371,74 @@ export class AudienceView {
     const R2 = rng(77);
     for (let i = 0; i < n; i++) this.bParams.setZ(i, R2());
 
-    this.group.add(this.bodies, this.heads, this.eyes, this.phones, this.beams);
+    // ---- gaze pools ----
+    const pg = new THREE.InstancedBufferGeometry();
+    pg.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+    pg.setIndex([0, 1, 2, 0, 2, 3]);
+    this.pPos = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+    this.pCol = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+    this.pPar = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2);
+    for (const a of [this.pPos, this.pCol, this.pPar]) a.setUsage(THREE.DynamicDrawUsage);
+    pg.setAttribute('iPos', this.pPos);
+    pg.setAttribute('iCol', this.pCol);
+    pg.setAttribute('iPar', this.pPar);
+    pg.instanceCount = n;
+    this.poolMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: /* glsl */ `
+        attribute vec3 iPos; attribute vec3 iCol; attribute vec2 iPar;
+        varying vec2 vUv; varying vec3 vCol; varying float vA;
+        void main(){
+          vec4 mv = viewMatrix * modelMatrix * vec4(iPos, 1.);
+          mv.xy += position.xy * iPar.x;
+          vUv = position.xy; vCol = iCol; vA = iPar.y;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */ `
+        varying vec2 vUv; varying vec3 vCol; varying float vA;
+        void main(){
+          float r = length(vUv);
+          if (r > 1.0 || vA < 0.002) discard;
+          float a = exp(-r * r * 3.2) * vA;
+          // a faint rim: each gaze is a little circle of attention
+          a += smoothstep(0.08, 0.0, abs(r - 0.62)) * vA * 0.35;
+          gl_FragColor = vec4(vCol * a, a);
+        }`,
+    });
+    this.pools = new THREE.Mesh(pg, this.poolMat);
+    this.pools.frustumCulled = false;
+    this.pools.renderOrder = 11;
+    this.beams.add(this.pools);
+
+    this.group.add(this.bodies, this.collars, this.forearms, this.hands, this.heads, ...this.hair.map((h) => h.mesh), this.eyes, this.pupils, this.glasses, this.phones, this.beams);
   }
 
   update(dt: number) {
     this.t += dt;
     this.mat.uniforms.uTime.value = this.t;
+    this.gasp = Math.max(0, this.gasp - dt * 0.7);
     const sim = this.sim;
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
+    const qb = new THREE.Quaternion();
+    const qa = new THREE.Quaternion();
     const e = new THREE.Euler();
     const s = new THREE.Vector3();
     const pos = new THREE.Vector3();
+    const bpos = new THREE.Vector3();
     const tmp = new THREE.Vector3();
+    const fwd = new THREE.Vector3();
     const col = new THREE.Color();
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
     let phone = 0;
+    const clap = this.applause > 0.05;
     for (let i = 0; i < sim.size; i++) {
       const p = sim.people[i];
       const seat = p.seat;
+      const sc = i === this.hidden ? 0.0001 : seat.scale;
       // head turns toward the gaze; body stays put
       const yawT = Math.atan2(p.dir.x, p.dir.z);
       const pitchT = -Math.asin(clamp(p.dir.y, -1, 1));
@@ -234,25 +448,57 @@ export class AudienceView {
       dy = clamp(dy, -1.2, 1.2);
       const k = 1 - Math.exp(-10 * dt);
       this.headYaw[i] += (dy - this.headYaw[i]) * k;
-      this.headPitch[i] += (clamp(pitchT, -0.6, 0.5) - this.headPitch[i]) * k;
+      this.headPitch[i] += (clamp(pitchT, -0.6, 0.5) - this.gasp * 0.22 - this.headPitch[i]) * k;
       const heckle = this.hecklers.has(i) ? 1 : 0;
       p.standing += (heckle - p.standing) * (1 - Math.exp(-4 * dt));
-      const bob = this.applause * 0.025 * Math.max(0, Math.sin(this.t * 9 + this.bob[i]));
+      // lean in when the trick is on and they're hooked; sit back with a gasp
+      const leanT = this.engage * (0.1 + 0.22 * p.heat + (p.type === 'kid' ? 0.08 : 0)) - this.gasp * 0.14;
+      this.lean[i] += (leanT - this.lean[i]) * (1 - Math.exp(-3 * dt));
+      const bob = this.applause * 0.022 * Math.max(0, Math.sin(this.t * 9 + this.bob[i])) + Math.sin(this.t * 1.3 + this.bob[i]) * 0.003;
       const lift = p.standing * (seat.standing ? 0.05 : 0.42);
-      s.setScalar(i === this.hidden ? 0.0001 : seat.scale);
-      pos.copy(seat.head).add(tmp.set(0, bob + lift, 0));
-      q.setFromEuler(e.set(0, seat.yaw, 0));
-      m.compose(pos, q, s);
+      fwd.set(Math.sin(seat.yaw), 0, Math.cos(seat.yaw));
+      pos.copy(seat.head).add(tmp.set(0, bob + lift - Math.abs(this.lean[i]) * 0.05, 0)).addScaledVector(fwd, this.lean[i] * 0.16 * seat.scale);
+      bpos.copy(pos);
+      qb.setFromEuler(e.set(this.lean[i] * 0.45, seat.yaw, 0, 'YXZ'));
+      s.set(sc * this.width[i], sc, sc);
+      m.compose(bpos, qb, s);
       this.bodies.setMatrixAt(i, m);
-      q.setFromEuler(e.set(this.headPitch[i], seat.yaw + this.headYaw[i], 0, 'YXZ'));
+      this.collars.setMatrixAt(i, m);
+      // arms: rest in the lap, rise to clap, fly up with a gasp
+      const target = clap ? 1 : 0;
+      this.arm[i] += (target - this.arm[i]) * (1 - Math.exp(-6 * dt));
+      const a = this.arm[i];
+      const g = this.gasp;
+      const clapPhase = Math.max(0, Math.sin(this.t * 13 + this.bob[i] * 3));
+      for (let k2 = 0; k2 < 2; k2++) {
+        const side = k2 ? 1 : -1;
+        let pitch = 0.42 * (1 - a) + -0.6 * a;
+        let yawIn = 0.3 * (1 - a) + a * (0.86 + 0.24 * clapPhase);
+        pitch = pitch * (1 - g) + -1.05 * g;
+        yawIn = yawIn * (1 - g) + 0.92 * g;
+        tmp.set(side * 0.215 * this.width[i], -0.6, 0.03).multiply(s).applyQuaternion(qb).add(bpos);
+        qa.setFromEuler(e.set(pitch, -side * yawIn, 0, 'YXZ'));
+        qa.premultiply(qb);
+        m.compose(tmp, qa, s.set(sc, sc, sc));
+        this.forearms.setMatrixAt(i * 2 + k2, m);
+        this.hands.setMatrixAt(i * 2 + k2, m);
+        s.set(sc * this.width[i], sc, sc);
+      }
+      q.setFromEuler(e.set(this.headPitch[i] + this.lean[i] * 0.2, seat.yaw + this.headYaw[i], 0, 'YXZ'));
+      s.setScalar(sc);
       m.compose(pos, q, s);
       this.heads.setMatrixAt(i, m);
+      const hs = this.hairOf[i];
+      for (const h of this.hair) h.mesh.setMatrixAt(i, HAIR_STYLES[hs] === h.style ? m : zero);
+      this.glasses.setMatrixAt(i, p.type === 'sceptic' || p.type === 'rival' ? m : zero);
       // eyes ride the head
       for (let k2 = 0; k2 < 2; k2++) {
-        tmp.set(k2 ? 0.034 : -0.034, 0.012, 0.094).multiplyScalar(seat.scale).applyQuaternion(q).add(pos);
-        m.makeTranslation(tmp.x, tmp.y, tmp.z);
-        if (i === this.hidden) m.scale(s);
+        tmp.set(k2 ? 0.034 : -0.034, 0.014, 0.09).multiplyScalar(sc).applyQuaternion(q).add(pos);
+        m.compose(tmp, q, s);
         this.eyes.setMatrixAt(i * 2 + k2, m);
+        tmp.set(k2 ? 0.034 : -0.034, 0.014, 0.0985).multiplyScalar(sc).applyQuaternion(q).add(pos);
+        m.compose(tmp, q, s);
+        this.pupils.setMatrixAt(i * 2 + k2, m);
       }
       if ((p.type === 'filmer' || p.type === 'camera') && phone < this.phones.count) {
         tmp.set(0.02, -0.05, 0.3).applyQuaternion(q).add(pos);
@@ -260,7 +506,7 @@ export class AudienceView {
         this.phones.setMatrixAt(phone++, m);
       }
       // ---- beam ----
-      const eye = tmp.set(0, 0.012, 0.09).multiplyScalar(seat.scale).applyQuaternion(q).add(pos);
+      const eye = tmp.set(0, 0.014, 0.1).multiplyScalar(sc).applyQuaternion(q).add(pos);
       if (this.eyePos.length !== sim.size * 3) this.eyePos = new Float32Array(sim.size * 3);
       this.eyePos[i * 3] = eye.x;
       this.eyePos[i * 3 + 1] = eye.y;
@@ -273,21 +519,22 @@ export class AudienceView {
       // intensity: strong when the gaze lands near a hand, faint otherwise
       let near = 0;
       for (const f of this.focus) near = Math.max(near, 1 - clamp((f.distanceTo(end) - 0.15) / 0.55, 0, 1));
-      const base = this.showAll ? 0.42 : 0.04 + 0.34 * near;
-      const special = p.type === 'sceptic' || p.type === 'rival' || p.type === 'camera' ? 0.25 : 0;
-      const inten = i === this.hidden ? 0 : (base + special + p.heat * 0.6) * this.beamMaster;
+      const base = this.showAll ? 0.42 : 0.05 + 0.32 * near;
+      const special = p.type === 'sceptic' || p.type === 'rival' || p.type === 'camera' ? 0.3 : 0;
+      const inten = i === this.hidden ? 0 : (base + special + p.heat * 0.8) * this.beamMaster;
       col.copy(TYPE_COLOR[p.type]).lerp(HOT, p.heat);
       this.bColor.setXYZ(i, col.r, col.g, col.b);
       const endR = Math.min(Math.tan(CONE_HALF) * distToStage, SPOT_MAX) * 0.5;
       this.bParams.setX(i, inten);
       this.bParams.setY(i, endR);
       this.bParams.setW(i, p.heat);
+      // the pool sits where the gaze lands
+      this.pPos.setXYZ(i, end.x, end.y, end.z);
+      this.pCol.setXYZ(i, col.r, col.g, col.b);
+      this.pPar.setXY(i, endR * 1.25 + 0.02, i === this.hidden ? 0 : (0.01 + 0.018 * near + p.heat * 0.16 + special * 0.08) * this.beamMaster);
     }
-    this.bodies.instanceMatrix.needsUpdate = true;
-    this.heads.instanceMatrix.needsUpdate = true;
-    this.eyes.instanceMatrix.needsUpdate = true;
-    this.phones.instanceMatrix.needsUpdate = true;
-    for (const a of [this.bStart, this.bEnd, this.bColor, this.bParams]) a.needsUpdate = true;
+    for (const mm of [this.bodies, this.collars, this.forearms, this.hands, this.heads, this.eyes, this.pupils, this.glasses, this.phones, ...this.hair.map((h) => h.mesh)]) mm.instanceMatrix.needsUpdate = true;
+    for (const a of [this.bStart, this.bEnd, this.bColor, this.bParams, this.pPos, this.pCol, this.pPar]) a.needsUpdate = true;
   }
 }
 

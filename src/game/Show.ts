@@ -2,7 +2,8 @@ import { World } from './World';
 import { Venue } from './venues';
 import { Performance } from './Performance';
 import { TRICKS } from './Tricks';
-import { Hud } from '../ui/Hud';
+import * as THREE from 'three';
+import { Hud, type Tag } from '../ui/Hud';
 import { sfx } from '../audio/Sfx';
 import { SM, SHOUTS } from '../audio/voiceLines';
 import { Recorder } from './Replay';
@@ -43,6 +44,8 @@ export class Show {
   /** the next time someone in the house shouts something */
   private shoutT = 9 + Math.random() * 8;
   dropped = false;
+  /** the first night: the first trick is taught step by step, with labels on the stage */
+  teaching = false;
   private lastCard: Parameters<Hud['showResult']>[0] | null = null;
 
   constructor(public w: World, public hud: Hud, public venue: Venue) {}
@@ -103,11 +106,14 @@ export class Show {
     this.cue(6.6, () => {
       sfx.murmurLevel(0.12);
       this.hud.letterbox.classList.remove('on');
-      this.startTrick(0);
+      // the house is lit and waiting: explain the game once, over the real room
+      this.teaching = true;
+      this.hud.showIntro(() => this.startTrick(0));
     });
   }
 
   startTrick(i: number) {
+    this.hud.hideIntro();
     const id = this.venue.setList[i];
     const def = TRICKS[id] ?? TRICKS['coin-vanish'];
     this.idx = i;
@@ -121,7 +127,7 @@ export class Show {
     p.onSub = (who, line, d) => this.hud.sub(who, line, d, who === 'Heckler', who === 'Heckler' && p.heckler >= 0 ? this.w.sim.people[p.heckler].eye.x / 6 : 0);
     p.onBeat = (b) => {
       if (b) {
-        this.hud.setPrompt(b.prompt, b.keys);
+        this.hud.setPrompt(b.prompt, b.keys, def.beats ? { i: p.beat, of: def.beats.length } : undefined);
         if (b.whisper) this.hud.sub('Stage manager', b.whisper, 2.2);
       } else this.hud.setPrompt(null);
     };
@@ -196,12 +202,13 @@ export class Show {
 
     const p = this.perf;
     if (!p) return;
+    w.audience.engage = this.state === 'trick' && p.state !== 'done' ? 1 : 0;
     if (this.state === 'trick') {
       p.update(dt);
       if (p.state === 'setup') this.houseNoise(dt);
       const caughtN = w.sim.caughtThisTrick;
       this.hud.updateHouse(p.watchingShow() / w.sim.size, p.setupShare(), w.sim.setupActive, caughtN, 1 - p.patterCool / 6);
-      this.hud.setSecret(p.action?.key ?? null, p.action?.fill ?? 0);
+      this.hud.setSecret(p.action?.key ?? null, p.action?.fill ?? 0, w.sim.seeing);
       if (p.state === 'done' && p.result) {
         this.state = 'result';
         this.hud.setSecret(null, 0);
@@ -239,11 +246,13 @@ export class Show {
       r.reason === 'landed'
         ? def.effect
         : r.reason === 'heckled'
-          ? 'Three people caught the move. One of them explained it to everyone.'
+          ? tutorial
+            ? 'Three people saw your secret hand take the coin. Bring your show hand down to the table and keep it still, tap Space so every line jumps to your face, then hold A while they look up.'
+            : 'Three people caught the move. One of them explained it to everyone.'
           : r.reason === 'fumble'
             ? def.fumble
             : r.amazed === 0
-              ? 'Nobody was watching both the set-up and the reveal.'
+              ? 'Nobody was watching both the set-up and the reveal. Flash the coin (click) so they see it, and open your hand where they are looking.'
               : 'Too few of them saw both the set-up and the reveal. You need six in ten.';
     const buttons: { label: string; primary?: boolean; on: () => void }[] = [];
     if (!r.landed && tutorial) {
@@ -280,6 +289,47 @@ export class Show {
     if (this.lastCard) this.hud.showResult(this.lastCard);
   }
 
+  /** labels on the stage: on the first trick they name everything; later only the secret hand's danger */
+  guide(): Tag[] {
+    const p = this.perf;
+    const w = this.w;
+    if (!p || this.state !== 'trick' || p.state === 'done') return [];
+    const out: Tag[] = [];
+    const show = w.magician.show.gripWorld(new THREE.Vector3());
+    const secret = w.magician.secret.gripWorld(new THREE.Vector3());
+    const first = this.teaching && this.idx === 0;
+    if (p.action) {
+      const n = w.sim.seeing;
+      out.push({ id: 'secret', text: n ? `${n} ${n === 1 ? 'person sees' : 'people see'} this` : 'Nobody sees this hand', sub: n ? 'Let go and draw their eyes away' : 'Keep holding', pos: secret, side: 'left', kind: n ? 'warn' : 'good' });
+      return out;
+    }
+    if (!first) return out;
+    const b = p.beat;
+    if (b <= 1) out.push({ id: 'show', text: 'Your show hand', sub: 'Mouse · they watch it', pos: show, side: 'right' });
+    if (b <= 3) out.push({ id: 'secret', text: 'Your secret hand', sub: 'Hold A, S, D · keep it in the dark', pos: secret, side: 'left' });
+    if (b === 1 || b === 3) {
+      const coin = w.objects.get('coin');
+      if (coin) out.push({ id: 'coin', text: 'The coin', sub: b === 1 ? 'Click: make them all see it' : 'Your secret hand takes it', pos: coin.mesh.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.03, 0)), side: 'up' });
+    }
+    if (b <= 2) {
+      // one front-row gaze, labelled where it crosses the house
+      const people = w.sim.people;
+      let best = -1;
+      let bx = 1e9;
+      people.forEach((q, i) => {
+        if (q.seat.row === 0 && Math.abs(q.eye.x + 1.2) < bx) {
+          bx = Math.abs(q.eye.x + 1.2);
+          best = i;
+        }
+      });
+      if (best >= 0) {
+        const q = people[best];
+        out.push({ id: 'eyes', text: 'One person\'s eyes', sub: b === 2 ? 'Talk and every line jumps to your face' : 'Each line is where someone looks', pos: q.eye.clone().addScaledVector(q.dir, 0.9), side: 'left' });
+      }
+    }
+    return out;
+  }
+
   /** a rehearsal retry (the tutorial) doesn't count against you */
   retry(free = false) {
     if (free && !this.perf?.result?.landed) this.fails = Math.max(0, this.fails - 1);
@@ -291,6 +341,7 @@ export class Show {
   }
 
   end(dropped: boolean) {
+    this.hud.hideIntro();
     this.state = 'end';
     this.dropped = dropped;
     this.hud.setGimmicks(null);

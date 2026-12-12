@@ -1,4 +1,15 @@
 /** DOM overlay: title, trick card, prompts, subtitles, the house meters and the result card. */
+import * as THREE from 'three';
+
+export interface Tag {
+  id: string;
+  text: string;
+  sub?: string;
+  pos: THREE.Vector3;
+  /** which way the label leans from its point */
+  side?: 'left' | 'right' | 'up';
+  kind?: '' | 'warn' | 'good';
+}
 const h = (tag: string, cls = '', html = '') => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -21,6 +32,9 @@ export class Hud {
   result = h('div', 'result');
   cursor = h('div', 'cursor');
   gimmicks = h('div', 'gimmicks');
+  tags = h('div', 'tags');
+  intro = h('div', 'intro');
+  private tagEls = new Map<string, HTMLElement>();
   private watchBar!: HTMLElement;
   private setupBar!: HTMLElement;
   private setupRow!: HTMLElement;
@@ -29,25 +43,27 @@ export class Hud {
 
   constructor(root: HTMLElement) {
     this.root = root;
-    root.append(this.letterbox, this.trick, this.house, this.gimmicks, this.prompt, this.subs, this.secret, this.toasts, this.result, this.black, this.title, this.cursor);
+    root.append(this.letterbox, this.tags, this.trick, this.house, this.gimmicks, this.prompt, this.subs, this.secret, this.toasts, this.result, this.intro, this.black, this.title, this.cursor);
     this.house.innerHTML = `
-      <div class="row"><span>Eyes on your hand</span><span class="w">0%</span></div>
+      <div class="hd">The house</div>
+      <div class="row"><span>Watching your show hand</span><span class="w">0%</span></div>
       <div class="bar"><i></i></div>
       <div class="row setupRow"><span>Saw the set-up</span><span class="s">0%</span></div>
       <div class="bar setup"><i></i></div>
-      <div class="row"><span>Caught</span><span class="pips"></span></div>
-      <div class="row"><span>Patter</span><span class="patter"><span class="ring" style="--p:100"></span></span></div>`;
+      <div class="row spot"><span>Spotted you</span><span class="pips"></span></div>
+      <div class="fine">Three spot you and someone heckles</div>
+      <div class="row"><span>Patter (Space)</span><span class="patter"><span class="ring" style="--p:100"></span></span></div>`;
     this.watchBar = this.house.querySelector('.bar i')!;
     this.setupBar = this.house.querySelector('.bar.setup i')!;
     this.setupRow = this.house.querySelector('.setupRow')!;
     const pipsEl = this.house.querySelector('.pips')!;
     for (let i = 0; i < 3; i++) {
-      const p = h('span', 'pip');
+      const p = h('span', 'pip', '<svg viewBox="0 0 24 14"><path d="M1 7C5 1.5 19 1.5 23 7 19 12.5 5 12.5 1 7Z"/><circle cx="12" cy="7" r="3.2"/></svg>');
       pipsEl.append(p);
       this.pips.push(p);
     }
     this.patterRing = this.house.querySelector('.ring')!;
-    this.secret.innerHTML = `<div class="dial" style="--p:0">A</div><div class="lbl">Taking</div>`;
+    this.secret.innerHTML = `<div class="dial" style="--p:0">A</div><div class="txt"><div class="lbl">Taking</div><div class="seen"></div></div>`;
   }
 
   showTitle(onGo: () => void, onContinue?: () => void) {
@@ -113,19 +129,22 @@ export class Hud {
     this.patterRing.style.setProperty('--p', String(Math.round(patter * 100)));
   }
 
-  setPrompt(text: string | null, keys: string[] = []) {
+  setPrompt(text: string | null, keys: string[] = [], step?: { i: number; of: number }) {
     if (!text) {
       this.prompt.classList.remove('on');
       return;
     }
-    this.prompt.innerHTML = `<div class="text">${esc(text)}</div>${keys.length ? `<div class="keys">${keys.map((k) => `<span class="key">${esc(k)}</span>`).join('')}</div>` : ''}`;
+    const steps = step
+      ? `<div class="step"><span>Step ${step.i + 1} of ${step.of}</span><span class="dots">${Array.from({ length: step.of }, (_, k) => `<i class="${k < step.i ? 'done' : k === step.i ? 'now' : ''}"></i>`).join('')}</span></div>`
+      : '';
+    this.prompt.innerHTML = `${steps}<div class="text">${esc(text)}</div>${keys.length ? `<div class="keys">${keys.map((k) => `<span class="key">${esc(k)}</span>`).join('')}</div>` : ''}`;
     // restart the fade so a new beat reads as new
     this.prompt.classList.remove('on');
     void this.prompt.offsetWidth;
     this.prompt.classList.add('on');
   }
 
-  setSecret(key: string | null, fill: number) {
+  setSecret(key: string | null, fill: number, seeing = 0) {
     if (!key) {
       this.secret.classList.remove('on');
       return;
@@ -133,8 +152,80 @@ export class Hud {
     const dial = this.secret.firstElementChild as HTMLElement;
     dial.textContent = key;
     dial.style.setProperty('--p', String(Math.round(fill * 100)));
-    (this.secret.lastElementChild as HTMLElement).textContent = key === 'A' ? 'Taking' : key === 'S' ? 'Loading' : 'Ditching';
+    (this.secret.querySelector('.lbl') as HTMLElement).textContent = key === 'A' ? 'Taking' : key === 'S' ? 'Loading' : 'Ditching';
+    (this.secret.querySelector('.seen') as HTMLElement).textContent = seeing ? `${seeing} ${seeing === 1 ? 'person sees' : 'people see'} it` : 'Nobody sees it';
+    this.secret.classList.toggle('seen-warn', seeing > 0);
     this.secret.classList.add('on');
+  }
+
+  /** labels pinned to things in the world: what is what, while you learn */
+  setTags(list: Tag[], camera: THREE.Camera) {
+    const keep = new Set<string>();
+    const v = new THREE.Vector3();
+    for (const t of list) {
+      v.copy(t.pos).project(camera);
+      if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) continue;
+      keep.add(t.id);
+      let el = this.tagEls.get(t.id);
+      if (!el) {
+        el = h('div', 'tag');
+        el.innerHTML = '<i class="pt"></i><i class="ln"></i><div class="lb"><b></b><span></span></div>';
+        this.tags.append(el);
+        this.tagEls.set(t.id, el);
+        requestAnimationFrame(() => el!.classList.add('on'));
+      }
+      el.className = `tag on ${t.side ?? 'right'} ${t.kind ?? ''}`;
+      el.style.left = `${((v.x + 1) / 2) * innerWidth}px`;
+      el.style.top = `${((1 - v.y) / 2) * innerHeight}px`;
+      const b = el.querySelector('b')!;
+      if (b.textContent !== t.text) b.textContent = t.text;
+      const sp = el.querySelector('span')!;
+      if (sp.textContent !== (t.sub ?? '')) sp.textContent = t.sub ?? '';
+    }
+    for (const [id, el] of this.tagEls)
+      if (!keep.has(id)) {
+        el.remove();
+        this.tagEls.delete(id);
+      }
+  }
+
+  /** before the very first trick: the whole game on one programme page */
+  hideIntro() {
+    this.intro.classList.remove('on');
+  }
+
+  showIntro(onReady: () => void) {
+    this.intro.innerHTML = `
+      <div class="page">
+        <div class="kicker">Tonight's programme</div>
+        <h2>How a trick works</h2>
+        <div class="cols">
+          <div class="col">
+            <svg viewBox="0 0 120 70"><g class="ink"><path d="M8 35C22 18 46 18 60 35 46 52 22 52 8 35Z"/><circle cx="34" cy="35" r="7"/></g><path class="beam" d="M60 35 L116 22 M60 35 L116 35 M60 35 L116 48"/></svg>
+            <b>Every glowing line is someone's eyes.</b>
+            <p>Each person in the house looks at one thing. Their line shows you what.</p>
+          </div>
+          <div class="col">
+            <svg viewBox="0 0 120 70"><g class="ink"><path d="M44 58V30c0-4 6-4 6 0v-14c0-4 6-4 6 0v12c0-4 6-4 6 0v4c0-4 6-4 6 0v14c0 8-4 12-12 12h-6c-4 0-6-2-6-6Z"/></g><path class="beam" d="M4 10 L50 26 M4 36 L46 34 M10 66 L46 44 M116 10 L66 26 M116 60 L70 44"/></svg>
+            <b>Your right hand performs.</b>
+            <p>Move the mouse, click to flash, Space to talk. The lines follow what moves, shines and speaks.</p>
+          </div>
+          <div class="col">
+            <svg viewBox="0 0 120 70"><g class="ink dim"><path d="M76 58V30c0-4-6-4-6 0v-14c0-4-6-4-6 0v12c0-4-6-4-6 0v4c0-4-6-4-6 0v14c0 8 4 12 12 12h6c4 0 6-2 6-6Z"/></g><circle class="coin" cx="62" cy="40" r="6"/><path class="beam" d="M4 8 L30 16 M116 8 L100 16"/></svg>
+            <b>Your left hand works in secret.</b>
+            <p>Hold A, S or D for the sneaky part. Do it where no line lands. If three people see it, someone heckles.</p>
+          </div>
+        </div>
+        <div class="goal"><span>To land a trick</span>Six in ten of them must see the set-up, then see the reveal, and never see the secret.</div>
+        <button class="btn primary click go">I'm ready</button>
+      </div>`;
+    this.intro.classList.add('on');
+    document.body.style.cursor = 'auto';
+    this.intro.querySelector('.go')!.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.intro.classList.remove('on');
+      onReady();
+    });
   }
 
   /** plays the baked voice for a line, if there is one; returns its length */

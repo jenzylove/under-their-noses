@@ -83,10 +83,12 @@ export class Magician {
   jaw: THREE.Mesh;
 
   constructor() {
-    const glove = new THREE.MeshPhysicalMaterial({ color: 0xf3efe6, roughness: 0.78, sheen: 0.7, sheenColor: new THREE.Color(0xffffff), sheenRoughness: 0.6 });
+    const glove = new THREE.MeshPhysicalMaterial({ color: 0xb9b2a4, roughness: 0.85, sheen: 0.25, sheenColor: new THREE.Color(0xffffff), sheenRoughness: 0.6 });
     const seam = new THREE.MeshStandardMaterial({ color: 0x9a9286, roughness: 0.9 });
     const tux = new THREE.MeshPhysicalMaterial({ color: 0x040406, roughness: 0.8, sheen: 0.12, sheenColor: new THREE.Color(0x202036), sheenRoughness: 0.7 });
     const satin = new THREE.MeshPhysicalMaterial({ color: 0x07070a, roughness: 0.25, clearcoat: 0.6 });
+    // the sleeves are always in your view: deep black wool with a cool sheen at the edges
+    const sleeveMat = new THREE.MeshPhysicalMaterial({ color: 0x010102, roughness: 0.7, sheen: 0.45, sheenColor: new THREE.Color(0x24263a), sheenRoughness: 0.4, specularIntensity: 0.12 });
     const shirt = new THREE.MeshStandardMaterial({ color: 0xece8e0, roughness: 0.6 });
     const skin = new THREE.MeshPhysicalMaterial({ color: 0x8a5a40, roughness: 0.55, sheen: 0.3, sheenColor: new THREE.Color(0xff9a7a), emissive: 0x2a160e, emissiveIntensity: 0.5 });
 
@@ -97,9 +99,9 @@ export class Magician {
 
     // arms
     const mkArm = (side: 1 | -1): Arm => {
-      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 1, 18), tux);
-      const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.051, 1, 18), tux);
-      const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 12), tux);
+      const upper = new THREE.Mesh(sleeve(0.058, 0.05, 1), sleeveMat);
+      const fore = new THREE.Mesh(sleeve(0.05, 0.042, 2), sleeveMat);
+      const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), sleeveMat);
       const shirtCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.041, 0.043, 0.045, 18), shirt);
       for (const m of [upper, fore, elbow, shirtCuff]) {
         m.castShadow = true;
@@ -382,4 +384,22 @@ function placeLimb(m: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3) {
   m.position.copy(a).addScaledVector(d, 0.5);
   m.quaternion.setFromUnitVectors(UP, d.normalize());
   m.scale.set(1, len, 1);
+}
+
+/** a sleeve of unit length along y (bottom -0.5 is the near joint), tapered, with folds at the bend */
+function sleeve(r0: number, r1: number, folds: number) {
+  const pts: THREE.Vector2[] = [];
+  const N = 24;
+  for (let i = 0; i <= N; i++) {
+    const u = i / N;
+    const y = u - 0.5;
+    let r = r0 + (r1 - r0) * u;
+    // folds bunch near the elbow end (u = 1 for the upper arm, u = 0 for the forearm)
+    const nearBend = folds === 1 ? u : 1 - u;
+    r *= 1 + 0.07 * Math.max(0, Math.sin(u * Math.PI * 7)) * nearBend * nearBend;
+    pts.push(new THREE.Vector2(r, y));
+  }
+  const g = new THREE.LatheGeometry(pts, 22);
+  g.computeVertexNormals();
+  return g;
 }

@@ -337,6 +337,7 @@ function frame(now: number) {
   if (w.feed && frames % (r.q === 'low' ? 3 : 2) === 0) r.renderTo(w.feed.rt, w.scene, w.feed.cam, w.feed.screens);
   r.render(w.scene, replay ? replay.camera : w.camera, raw);
   if (replay && clip.active) clip.frame(canvas, clipLabel(), replay.circled, replay.circledAge);
+  hud.setTags(replay ? [] : show.guide(), w.camera);
   hud.moveCursor(px.x, px.y, show.state !== 'trick' || !!replay);
   frames++;
   requestAnimationFrame(frame);
