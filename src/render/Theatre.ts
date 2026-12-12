@@ -244,12 +244,12 @@ export class Theatre {
     const trim = new THREE.Mesh(new THREE.BoxGeometry(1.17, 0.018, 0.01), gold);
     trim.position.set(0, TABLE_TOP - 0.05, -0.315);
     t.add(trim);
-    // tassels
-    const tasselGeo = new THREE.ConeGeometry(0.018, 0.08, 8);
+    // tassels: a bead, a bound neck and a skirt of fluted threads
+    const tasselGeo = tassel();
     for (let i = 0; i < 9; i++) {
       const ts = new THREE.Mesh(tasselGeo, gold);
-      ts.position.set(-0.56 + i * 0.14, TABLE_TOP - 0.1, -0.318);
-      ts.rotation.x = Math.PI;
+      ts.position.set(-0.56 + i * 0.14, TABLE_TOP - 0.058, -0.318);
+      ts.rotation.y = i * 0.7;
       t.add(ts);
     }
     return t;
@@ -312,4 +312,25 @@ export class Theatre {
     (this.topHaze.material as THREE.ShaderMaterial).uniforms.uTime.value = this.t;
     (this.dust.material as THREE.ShaderMaterial).uniforms.uTime.value = this.t;
   }
+}
+
+/** a hanging tassel, origin at the cord, threads fluted around the skirt */
+function tassel() {
+  const prof = [
+    [0.0, 0.0], [0.004, -0.002], [0.009, -0.009], [0.007, -0.016], [0.004, -0.02],
+    [0.0065, -0.023], [0.0065, -0.029], [0.005, -0.031], [0.009, -0.04], [0.0135, -0.065],
+    [0.0155, -0.088], [0.014, -0.092], [0.0, -0.093],
+  ].map(([r, y]) => new THREE.Vector2(r, y));
+  const g = new THREE.LatheGeometry(prof, 48);
+  const p = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i);
+    if (y > -0.034) continue;
+    const x = p.getX(i), z = p.getZ(i);
+    const a = Math.atan2(z, x);
+    const k = 1 + 0.16 * Math.abs(Math.sin(a * 12)) * Math.min(1, (-0.034 - y) / 0.02);
+    p.setXYZ(i, x * k, y, z * k);
+  }
+  g.computeVertexNormals();
+  return g;
 }

@@ -88,7 +88,7 @@ export class Magician {
     const tux = new THREE.MeshPhysicalMaterial({ color: 0x040406, roughness: 0.8, sheen: 0.12, sheenColor: new THREE.Color(0x202036), sheenRoughness: 0.7 });
     const satin = new THREE.MeshPhysicalMaterial({ color: 0x07070a, roughness: 0.25, clearcoat: 0.6 });
     const shirt = new THREE.MeshStandardMaterial({ color: 0xece8e0, roughness: 0.6 });
-    const skin = new THREE.MeshPhysicalMaterial({ color: 0x8a5a40, roughness: 0.55, sheen: 0.3, sheenColor: new THREE.Color(0xff9a7a) });
+    const skin = new THREE.MeshPhysicalMaterial({ color: 0x8a5a40, roughness: 0.55, sheen: 0.3, sheenColor: new THREE.Color(0xff9a7a), emissive: 0x2a160e, emissiveIntensity: 0.5 });
 
     this.group.position.copy(MAGICIAN_POS);
 
@@ -111,42 +111,137 @@ export class Magician {
 
     // body: only seen from the audience seats (replay cameras)
     const b = this.body;
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.19, 0.42, 8, 20), tux);
-    torso.scale.set(1.12, 1, 0.62);
-    torso.position.set(0, 1.17, 0.32);
+    const waistcoat = new THREE.MeshStandardMaterial({ color: 0xb4ada2, roughness: 0.92 });
+    const lapelMat = new THREE.MeshPhysicalMaterial({ color: 0x0b0b10, roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.5, side: THREE.DoubleSide });
+    const tuxSide = tux.clone();
+    tuxSide.side = THREE.DoubleSide;
+    // tailored jacket: a turned profile, waist pinched, shoulders squared
+    const prof = [
+      [0.0, 0.8], [0.15, 0.81], [0.168, 0.9], [0.152, 1.03], [0.165, 1.14], [0.192, 1.28],
+      [0.212, 1.39], [0.208, 1.45], [0.17, 1.49], [0.08, 1.515], [0.045, 1.52], [0.0, 1.52],
+    ].map(([r, y]) => new THREE.Vector2(r, y));
+    const torso = new THREE.Mesh(new THREE.LatheGeometry(prof, 40), tux);
+    torso.scale.set(1.05, 1, 0.6);
+    torso.position.set(0, 0, 0.32);
     b.add(torso);
-    const shirtFront = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.32), shirt);
-    shirtFront.position.set(0, 1.3, 0.2);
-    shirtFront.rotation.y = Math.PI;
-    shirtFront.rotation.x = 0.08;
-    b.add(shirtFront);
+    // shoulder pads blend into the sleeves
     for (const s of [-1, 1]) {
-      const lapel = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.34), satin);
-      lapel.position.set(s * 0.085, 1.3, 0.195);
-      lapel.rotation.set(0.08, Math.PI, s * 0.25);
-      b.add(lapel);
-      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.55, 0.02), tux);
-      tail.position.set(s * 0.09, 0.72, 0.47);
-      tail.rotation.x = -0.12;
-      b.add(tail);
-      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.7, 6, 12), tux);
-      leg.position.set(s * 0.1, 0.43, 0.32);
-      b.add(leg);
-      const shoe = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.14, 6, 10), satin);
-      shoe.rotation.x = Math.PI / 2;
-      shoe.position.set(s * 0.1, 0.04, 0.26);
-      b.add(shoe);
+      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.068, 18, 12), tux);
+      pad.scale.set(1, 0.72, 0.95);
+      pad.position.set(s * 0.19, 1.445, 0.31);
+      b.add(pad);
     }
-    const bow = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.012, 8, 16), satin);
-    bow.scale.set(1.6, 0.8, 0.6);
-    bow.position.set(0, 1.5, 0.2);
-    b.add(bow);
+    // front is -z; the jacket face sits about here
+    const FZ = 0.198;
+    // waistcoat V, matte so the follow spot doesn't blow it out
+    const v = new THREE.Shape();
+    v.moveTo(-0.07, 1.5);
+    v.lineTo(0.07, 1.5);
+    v.lineTo(0.0, 1.1);
+    v.closePath();
+    const vest = new THREE.Mesh(new THREE.ShapeGeometry(v), waistcoat);
+    vest.position.z = FZ + 0.004;
+    vest.rotation.y = Math.PI;
+    b.add(vest);
+    // shirt studs
+    for (let i = 0; i < 3; i++) {
+      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.0075, 8, 6), satin);
+      stud.position.set(0, 1.42 - i * 0.07, FZ - 0.002);
+      b.add(stud);
+    }
+    // peak lapels in grosgrain-ish satin
+    for (const s of [-1, 1]) {
+      const l = new THREE.Shape();
+      l.moveTo(0.0, 1.1);
+      l.lineTo(0.07, 1.5);
+      l.lineTo(0.115, 1.47);
+      l.lineTo(0.145, 1.43); // peak points up and out
+      l.lineTo(0.112, 1.405);
+      l.lineTo(0.098, 1.38);
+      l.lineTo(0.03, 1.12);
+      l.closePath();
+      const lapel = new THREE.Mesh(new THREE.ShapeGeometry(l), lapelMat);
+      lapel.scale.x = -s; // rotation.y flips x, so the right lapel lands on the right
+      lapel.rotation.y = Math.PI;
+      lapel.position.z = FZ - 0.002;
+      b.add(lapel);
+      // tails: tapered, a touch of swing
+      const t = new THREE.Shape();
+      t.moveTo(-0.08, 0);
+      t.lineTo(0.08, 0);
+      t.lineTo(0.06, -0.56);
+      t.quadraticCurveTo(0.0, -0.6, -0.055, -0.54);
+      t.closePath();
+      const tail = new THREE.Mesh(new THREE.ExtrudeGeometry(t, { depth: 0.012, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.003, bevelSegments: 1 }), tuxSide);
+      tail.position.set(s * 0.085, 0.98, 0.42);
+      tail.rotation.set(-0.12, 0, s * 0.04);
+      b.add(tail);
+      // trousers taper to the ankle, with a satin stripe down the side
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.058, 0.8, 18), tux);
+      leg.position.set(s * 0.095, 0.47, 0.32);
+      leg.rotation.z = s * 0.025;
+      b.add(leg);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.78, 0.018), lapelMat);
+      stripe.position.set(s * (0.095 + 0.072), 0.47, 0.32);
+      stripe.rotation.z = s * 0.055;
+      b.add(stripe);
+      // patent shoes: a long toe and a low heel
+      const shoe = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), satin);
+      shoe.scale.set(0.052, 0.04, 0.13);
+      shoe.position.set(s * 0.1, 0.045, 0.27);
+      b.add(shoe);
+      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.014, 0.25), new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.8 }));
+      sole.position.set(s * 0.1, 0.007, 0.28);
+      b.add(sole);
+    }
+    // seat of the trousers joins the legs to the jacket
+    const hips = new THREE.Mesh(new THREE.SphereGeometry(0.17, 24, 14), tux);
+    hips.scale.set(1.02, 0.55, 0.62);
+    hips.position.set(0, 0.86, 0.32);
+    b.add(hips);
+    // neck, wing collar and bow tie
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.052, 0.12, 16), skin);
+    neck.position.set(0, 1.56, 0.3);
+    b.add(neck);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.058, 0.04, 20, 1, true, Math.PI * 0.62, Math.PI * 1.76), waistcoat);
+    collar.material = waistcoat.clone();
+    (collar.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+    collar.position.set(0, 1.535, 0.3);
+    b.add(collar);
+    for (const s of [-1, 1]) {
+      const wing = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.052, 4), satin);
+      wing.rotation.z = (s * Math.PI) / 2;
+      wing.scale.set(1, 1, 0.45);
+      wing.position.set(s * 0.026, 1.515, FZ - 0.012);
+      b.add(wing);
+    }
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 8), satin);
+    knot.position.set(0, 1.515, FZ - 0.016);
+    b.add(knot);
     // head
     const h = this.head;
     h.position.set(0, 1.66, 0.3);
     const skull = new THREE.Mesh(new THREE.SphereGeometry(0.105, 32, 24), skin);
     skull.scale.set(0.92, 1.12, 1.0);
     h.add(skull);
+    for (const s of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 8), skin);
+      ear.scale.set(0.45, 1.25, 0.8);
+      ear.position.set(s * 0.094, 0.0, 0.005);
+      h.add(ear);
+    }
+    // slicked hair under the hat, and sideburns
+    const hairMat = new THREE.MeshPhysicalMaterial({ color: 0x0a0706, roughness: 0.35, clearcoat: 0.4 });
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.108, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), hairMat);
+    hair.scale.set(0.95, 0.9, 1.04);
+    hair.position.set(0, 0.035, 0.01);
+    hair.rotation.x = 0.35;
+    h.add(hair);
+    for (const s of [-1, 1]) {
+      const burn = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.05, 0.03), hairMat);
+      burn.position.set(s * 0.088, 0.015, -0.025);
+      h.add(burn);
+    }
     const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.05, 12), skin);
     nose.rotation.x = -Math.PI / 2 - 0.3;
     nose.position.set(0, 0.0, -0.105);
