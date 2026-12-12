@@ -11,6 +11,8 @@ import { makeVenues } from './game/venues';
 import { Hud } from './ui/Hud';
 import { Show } from './game/Show';
 import { sfx } from './audio/Sfx';
+import { voiceId, voiceRole } from './audio/voiceLines';
+import { loadPropModels } from './render/PropModels';
 import { TABLE_TOP } from './render/Theatre';
 import type { SecretKey } from './game/Tricks';
 import { ReplayPlayer, type ReplayEvent } from './game/Replay';
@@ -27,6 +29,12 @@ const venues = makeVenues();
 let venue = venues.find((x) => x.id === (params.get('venue') ?? 'palace')) ?? venues[0];
 let w = new World(venue);
 const hud = new Hud(document.getElementById('ui')!);
+loadPropModels('props/');
+// baked voices (scripts/bake-audio.mjs) play under their subtitles, if they exist
+hud.voiceHook = (who, line, pan) => {
+  const role = voiceRole(who);
+  return sfx.voice(voiceId(who, line), role === 'stage' ? 0.85 : 1, role === 'stage' ? -0.35 : pan);
+};
 let show = new Show(w, hud, venue);
 
 let replay: ReplayPlayer | null = null;

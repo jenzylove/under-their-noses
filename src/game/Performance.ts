@@ -6,6 +6,8 @@ import { CATCH_AT } from '../sim/Gaze';
 import { sfx } from '../audio/Sfx';
 import { smooth, clamp } from '../util';
 import { TABLE_TOP } from '../render/Theatre';
+import { PATTER } from '../audio/voiceLines';
+export { PATTER };
 
 const DUR: Record<SecretKey, number> = { A: 0.6, S: 0.9, D: 0.5 };
 const CONTAINERS = new Set(['cup', 'wallet', 'lemon']);
@@ -604,13 +606,3 @@ export class Performance {
   }
 }
 
-export const PATTER = [
-  'Now, I need you to keep your eyes right here on me.',
-  'Has anyone here ever lost a coin? Down the back of a sofa?',
-  'My grandmother taught me this. She cheated at cards.',
-  'Watch closely. Closer than that.',
-  'You, sir, you look like you trust nobody. Good.',
-  "I promise there's nothing up my sleeve. There's barely an arm.",
-  'Everyone comfortable? Wonderful. You will not be for long.',
-  "I'll go slowly, for the people in the back.",
-];

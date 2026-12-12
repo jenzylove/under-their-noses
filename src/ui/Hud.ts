@@ -137,7 +137,12 @@ export class Hud {
     this.secret.classList.add('on');
   }
 
-  sub(who: string, line: string, dur = 2.4, heckle = false) {
+  /** plays the baked voice for a line, if there is one; returns its length */
+  voiceHook: (who: string, line: string, pan: number) => number = () => 0;
+
+  sub(who: string, line: string, dur = 2.4, heckle = false, pan = 0) {
+    const spoken = this.voiceHook(who, line, pan);
+    if (spoken > 0) dur = Math.max(dur, spoken + 0.5);
     const e = h('div', 'sub-line' + (heckle ? ' heckle' : ''), `<b>${esc(who)}</b>${esc(line)}`);
     const wrap = h('div');
     wrap.append(e);

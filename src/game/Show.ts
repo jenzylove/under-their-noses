@@ -4,6 +4,7 @@ import { Performance } from './Performance';
 import { TRICKS } from './Tricks';
 import { Hud } from '../ui/Hud';
 import { sfx } from '../audio/Sfx';
+import { SM, SHOUTS } from '../audio/voiceLines';
 import { Recorder } from './Replay';
 import { GIMMICKS, type GimmickId } from './Gimmicks';
 
@@ -90,15 +91,14 @@ export class Show {
       return;
     }
     this.cue(1.2, () => this.hud.fadeFromBlack(true));
-    this.cue(2.4, () => this.hud.sub('Stage manager', "Full house tonight. Breathe.", 2.4));
+    this.cue(2.4, () => this.hud.sub('Stage manager', SM.fullHouse, 2.4));
     this.cue(4.4, () => {
       sfx.curtain();
       if (c) c.target = 1;
       sfx.murmurLevel(0.35);
     });
     this.cue(5.4, () => {
-      sfx.voice('sm_youre_on', 0.9, -0.3) || 0;
-      this.hud.sub('Stage manager', "You're on.", 2.0);
+      this.hud.sub('Stage manager', SM.youreOn, 2.0);
     });
     this.cue(6.6, () => {
       sfx.murmurLevel(0.12);
@@ -118,7 +118,7 @@ export class Show {
     this.w.sim.watchfulness = 1 + this.fails * 0.25;
     const p = new Performance(this.w, def);
     p.onToast = (m, k) => this.hud.toast(m, k === 'warn' ? 'warn' : k ?? '');
-    p.onSub = (who, line, d) => this.hud.sub(who, line, d, who === 'Heckler');
+    p.onSub = (who, line, d) => this.hud.sub(who, line, d, who === 'Heckler', who === 'Heckler' && p.heckler >= 0 ? this.w.sim.people[p.heckler].eye.x / 6 : 0);
     p.onBeat = (b) => {
       if (b) {
         this.hud.setPrompt(b.prompt, b.keys);
@@ -129,7 +129,7 @@ export class Show {
     if (!def.beats) this.hud.setPrompt(def.goal);
     this.perf = p;
     if (i === 0 && this.w.sim.people.some((x) => x.type === 'rival'))
-      this.cue(1.2, () => this.hud.sub('Stage manager', "Velvet jacket, sixth row. He's a magician. He'll watch your other hand all night.", 3.4));
+      this.cue(1.2, () => this.hud.sub('Stage manager', SM.rival, 3.4));
     this.used.clear();
     this.hudGimmicks();
     this.recorder.start(this.w, def.id);
@@ -148,8 +148,7 @@ export class Show {
     const [d] = drunks[Math.floor(Math.random() * drunks.length)];
     w.crowdTargets.push({ id: 'shout', pos: d.eye.clone(), speed: 0, flashAge: 9, soundAge: 0, base: 0.35, lure: 0.6 });
     sfx.shout(d.eye.x / 6);
-    const lines = ['Do one with cards!', "I've seen this one!", 'Show us your sleeves!', 'Woooo!', 'Is it in your pocket?', 'My uncle does that!'];
-    this.hud.sub('Someone in the crowd', lines[Math.floor(Math.random() * lines.length)], 1.6);
+    this.hud.sub('Someone in the crowd', SHOUTS[Math.floor(Math.random() * SHOUTS.length)], 1.6, false, d.eye.x / 6);
     p_log(this.perf, 'shout');
   }
 

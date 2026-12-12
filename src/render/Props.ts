@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fittedModel } from './PropModels';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { cardFace, newsprint, brushedNoise } from './textures';
 
@@ -218,6 +219,7 @@ export function makeProp(kind: PropKind, opts: { rank?: string; suit?: '♠' | '
       o = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.002, 0.12), mat('chrome2', () => new THREE.MeshPhysicalMaterial({ color: 0xdadada, metalness: 1, roughness: 0.15 })));
       break;
   }
+  o = fittedModel(kind, o) ?? o;
   o.traverse((c) => {
     if ((c as THREE.Mesh).isMesh) {
       c.castShadow = true;
