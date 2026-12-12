@@ -244,7 +244,7 @@ export const TRICKS: Record<string, TrickDef> = {
     crowd(w) {
       // two more phones come out for the lemon
       let n = 0;
-      for (const p of w.sim.people) if (p.type === 'casual' && n < 2 && p.seat.row <= 2) {
+      for (const p of w.sim.people) if (p.type === 'casual' && n < 2 && p.seat.row >= 1 && p.seat.row <= 2) {
         p.type = 'filmer';
         n++;
       }
@@ -254,17 +254,22 @@ export const TRICKS: Record<string, TrickDef> = {
     reveal: { kind: 'open', obj: 'lemon' },
     success: (w) => inHolder(w, 'card', 'inside', 'lemon'),
     fumble: 'The lemon is just a lemon.',
-    goal: 'Show the card. Steal it, load it into the lemon (S), cut the lemon open.',
+    goal: 'Show the card, lay it down, take it off the mat (A), load it into the lemon (S), cut the lemon open.',
     pay: 110,
     beats: [
       {
-        prompt: 'Phones are out. Filmers keep three seconds of video, so a move they saw late still counts.',
-        whisper: 'Purple beams are filming. Give them nothing to scrub back to.',
+        prompt: 'Phones are out. A phone trails its owner\'s eyes by a second, so it can catch a move after they look away.',
+        whisper: 'Purple beams are filming. Wait a beat after they look away.',
         done: (p) => p.t > 4,
       },
       {
-        prompt: 'Flash the card, then steal it with A.',
-        keys: ['Click', 'Hold A'],
+        prompt: 'Flash the card, then move over the mat and right-click to lay it down.',
+        keys: ['Click', 'Right-click'],
+        done: (p) => inHolder(p.w, 'card', 'spot'),
+      },
+      {
+        prompt: 'Lead their eyes away with a big move of your show hand. Wait a beat, then hold A to take the card off the mat.',
+        keys: ['Move', 'Hold A'],
         done: (p) => inHolder(p.w, 'card', 'secret'),
       },
       {
@@ -538,7 +543,7 @@ export const TRICKS: Record<string, TrickDef> = {
     reveal: { kind: 'face' },
     success: (w) => inHolder(w, 'bullet', 'inside', 'mouth'),
     fumble: 'Your mouth is empty. The audience is not impressed.',
-    goal: 'Show the marked bullet. Steal it (A). Get it into your mouth (S) unseen. Right-click for the shot.',
+    goal: 'Show the marked bullet. Lay it down, take it off the mat (A), get it into your mouth (S) unseen, right-click for the shot.',
     pay: 300,
     beats: [
       {
@@ -548,7 +553,12 @@ export const TRICKS: Record<string, TrickDef> = {
         done: (p) => p.flashes > 0 && p.setupShare() > 0.5,
       },
       {
-        prompt: 'Steal the bullet with A.',
+        prompt: 'The big screen shows your show hand. Lay the bullet on the mat (right-click) and lead the camera away.',
+        keys: ['Right-click', 'Move'],
+        done: (p) => inHolder(p.w, 'bullet', 'spot'),
+      },
+      {
+        prompt: 'When the camera and the beams have left the mat, hold A to take the bullet.',
         keys: ['Hold A'],
         done: (p) => inHolder(p.w, 'bullet', 'secret'),
       },

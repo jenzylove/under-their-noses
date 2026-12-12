@@ -273,8 +273,11 @@ export class Performance {
         }
       }
       let src: StageObject | null = w.held('show');
-      if (!src) src = this.nearestObject(w.magician.show.gripWorld(), 0.16, (o) => o.holder.type === 'spot' && !CONTAINERS.has(o.kind));
-      if (!src) return this.onToast('Nothing in your show hand to take.');
+      const loose = (o: StageObject) => o.holder.type === 'spot' && !CONTAINERS.has(o.kind) && !this.def.fixed?.includes(o.id);
+      if (!src) src = this.nearestObject(w.magician.show.gripWorld(), 0.16, loose);
+      // or the other hand reaches for whatever lies on the mat
+      if (!src) src = this.nearestObject(SECRET_HOME, 0.75, loose);
+      if (!src) return this.onToast('Nothing to take.');
       const id = src.id;
       this.action = {
         key: 'A',
@@ -401,6 +404,8 @@ export class Performance {
       }
       const so = w.objects.get(id);
       if (so && so.mesh.visible) w.sim.setupIds.add(so.holder.type === 'show' ? 'show' : so.holder.type === 'secret' ? 'secret' : so.id);
+      // pointing at it counts: eyes on a hand that rests on the object are on the object
+      if (so && so.holder.type === 'spot' && so.mesh.position.distanceTo(w.magician.show.gripWorld()) < 0.16) w.sim.setupIds.add('show');
     }
 
     // ---- suspicion heartbeat ----

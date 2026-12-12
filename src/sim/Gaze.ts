@@ -166,7 +166,8 @@ export class GazeSim {
 
   score(p: Person, t: Target): number {
     const ty = p.type;
-    if (ty === 'camera') return t.hands ? 10 : 0;
+    // a camera operator follows the show hand and frames it tight
+    if (ty === 'camera') return t.id === 'show' ? 10 : 0;
     let s = t.base ?? 0;
     const dist = Math.max(1, p.eye.distanceTo(t.pos));
     // angular speed in degrees per second; ~5.5 deg/s reads as "400 px/s" on a laptop screen
@@ -240,7 +241,7 @@ export class GazeSim {
       if (aim) {
         _d.copy(aim).sub(p.eye).normalize();
         // saccade quickly, then pursue with slight lag
-        const k = 1 - Math.exp(-(p.type === 'drunk' ? 9 : 22) * dt);
+        const k = 1 - Math.exp(-(p.type === 'drunk' ? 9 : p.type === 'camera' ? 5 : 22) * dt);
         p.dir.lerp(_d, k).normalize();
       }
       if (p.type === 'filmer') {
@@ -248,7 +249,7 @@ export class GazeSim {
         if (p.histT > 0.1) {
           p.histT = 0;
           p.history.push(p.dir.clone());
-          if (p.history.length > 30) p.history.shift();
+          if (p.history.length > 12) p.history.shift();
         }
       }
       if (p.target && p.target !== '@wander') this.popularity.set(p.target, (this.popularity.get(p.target) ?? 0) + 1);
@@ -259,11 +260,15 @@ export class GazeSim {
       // ---- the secret move ----
       let inCone = false;
       if (secret && this.secretLive) {
-        const half = p.type === 'camera' ? 9 * DEG : p.type === 'filmer' ? 6 * DEG : CONE_HALF;
+        const half = p.type === 'camera' ? 6 * DEG : p.type === 'filmer' ? 6 * DEG : CONE_HALF;
         // the cone widens with distance, but a far-off eye only resolves a spot so big
-        const cap = p.type === 'camera' ? 0.5 : p.type === 'filmer' ? 0.36 : SPOT_MAX;
+        const cap = p.type === 'camera' ? 0.28 : p.type === 'filmer' ? 0.36 : SPOT_MAX;
         inCone = seesPoint(p.eye, p.dir, secret, half, cap);
-        if (!inCone && p.type === 'filmer') for (const h of p.history) if (seesPoint(p.eye, h, secret, half, cap)) inCone = true;
+        if (!inCone && p.type === 'filmer' && p.history.length) {
+          // the phone trails the eyes by about a second: it films where they were looking
+          const h = p.history[Math.max(0, p.history.length - 12)];
+          if (seesPoint(p.eye, h, secret, half, cap)) inCone = true;
+        }
       }
       const wasCaught = p.caught;
       if (inCone) {

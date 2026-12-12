@@ -194,5 +194,15 @@ export function makeVenues(): Venue[] {
     { head: new THREE.Vector3(-2.6, 0.9, -2.4), yaw: Math.atan2(2.6, 2.7), type: 'camera', standing: true, scale: 1, row: 0 },
     { head: new THREE.Vector3(2.6, 0.9, -2.4), yaw: Math.atan2(-2.6, 2.7), type: 'camera', standing: true, scale: 1, row: 0 },
   );
-  return [palace, street, bar, party, cruise, theatre, vegas];
+  const all = [palace, street, bar, party, cruise, theatre, vegas];
+  // a room has a handful of sceptics at most: the rest are there to enjoy it
+  for (const v of all) {
+    let sc = 0;
+    const cap = v.id === 'vegas' || v.id === 'theatre' ? 4 : 3;
+    for (const seat of v.seats) {
+      if (seat.type !== 'sceptic') continue;
+      if (++sc > cap) seat.type = 'casual';
+    }
+  }
+  return all;
 }
