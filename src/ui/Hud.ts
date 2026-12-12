@@ -20,6 +20,7 @@ export class Hud {
   toasts = h('div', 'toasts');
   result = h('div', 'result');
   cursor = h('div', 'cursor');
+  gimmicks = h('div', 'gimmicks');
   private watchBar!: HTMLElement;
   private setupBar!: HTMLElement;
   private setupRow!: HTMLElement;
@@ -28,7 +29,7 @@ export class Hud {
 
   constructor(root: HTMLElement) {
     this.root = root;
-    root.append(this.letterbox, this.trick, this.house, this.prompt, this.subs, this.secret, this.toasts, this.result, this.black, this.title, this.cursor);
+    root.append(this.letterbox, this.trick, this.house, this.gimmicks, this.prompt, this.subs, this.secret, this.toasts, this.result, this.black, this.title, this.cursor);
     this.house.innerHTML = `
       <div class="row"><span>Eyes on your hand</span><span class="w">0%</span></div>
       <div class="bar"><i></i></div>
@@ -49,17 +50,28 @@ export class Hud {
     this.secret.innerHTML = `<div class="dial" style="--p:0">A</div><div class="lbl">Taking</div>`;
   }
 
-  showTitle(onGo: () => void) {
+  showTitle(onGo: () => void, onContinue?: () => void) {
     this.title.innerHTML = `
       <h1>Under Their Noses</h1>
       <div class="sub">Every eye in the house is a beam of light. Work in the dark between them.</div>
-      <button class="go click">Take the stage</button>
-      <div class="fine">Mouse · click · right-click · Space · hold A S D · best with sound</div>`;
+      ${onContinue ? '<button class="go click cont">Back to the green room</button><button class="again click">Start from the first night</button>' : '<button class="go click">Take the stage</button>'}
+      <div class="fine">Mouse · click · right-click · Space · hold A S D · Q E · best with sound</div>`;
     this.title.classList.remove('hide');
-    this.title.querySelector('.go')!.addEventListener('click', () => {
-      this.title.classList.add('hide');
-      onGo();
-    });
+    const hide = () => this.title.classList.add('hide');
+    if (onContinue) {
+      this.title.querySelector('.cont')!.addEventListener('click', () => {
+        hide();
+        onContinue();
+      });
+      this.title.querySelector('.again')!.addEventListener('click', () => {
+        hide();
+        onGo();
+      });
+    } else
+      this.title.querySelector('.go')!.addEventListener('click', () => {
+        hide();
+        onGo();
+      });
   }
 
   fadeFromBlack(on = true) {
@@ -73,6 +85,18 @@ export class Hud {
 
   hideTrick() {
     this.trick.classList.remove('on');
+  }
+
+  /** the Q and E slots, bottom right; null hides them */
+  setGimmicks(slots: { key: string; name: string; used: boolean; id: string | null }[] | null) {
+    if (!slots) {
+      this.gimmicks.classList.remove('on');
+      return;
+    }
+    this.gimmicks.innerHTML = slots
+      .map((g) => `<div class="g ${g.id ? 'g-' + g.id : 'empty'}${g.used ? ' used' : ''}"><span class="k">${g.key}</span><span class="n">${g.id ? esc(g.name) : '—'}</span></div>`)
+      .join('');
+    this.gimmicks.classList.add('on');
   }
 
   setHouse(on: boolean) {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CrowdType, Seat } from '../game/venues';
-import { rng, DEG } from '../util';
+import { rng, DEG, clamp } from '../util';
 
 /**
  * Something on stage that can catch an eye. Rebuilt each frame by the game.
@@ -28,6 +28,16 @@ export interface Target {
   base?: number;
   /** cameras aim here */
   hands?: boolean;
+  /** a gimmick's pull: spectacle draws most eyes, sceptics and the rival least */
+  lure?: number;
+}
+
+/** something standing between the house and the stage (the assistant) */
+export interface Occluder {
+  x: number;
+  z: number;
+  r: number;
+  top: number;
 }
 
 export const CATCH_AT = 0.6;
@@ -67,6 +77,20 @@ const _r = new THREE.Vector3();
 // the table with its skirt: solid from the front and sides, open only at the back (your side)
 const TB_MIN = new THREE.Vector3(-0.59, 0, -0.68);
 const TB_MAX = new THREE.Vector3(0.59, 0.96, -0.05);
+/** moving things in the way, set by the sim each frame */
+const OCC: Occluder[] = [];
+function blocks(o: Occluder, eye: THREE.Vector3, pt: THREE.Vector3) {
+  const dx = pt.x - eye.x,
+    dz = pt.z - eye.z;
+  const L = dx * dx + dz * dz;
+  if (L < 1e-9) return false;
+  const t = clamp(((o.x - eye.x) * dx + (o.z - eye.z) * dz) / L, 0, 1);
+  if (t <= 0.02 || t >= 0.98) return false;
+  const cx = eye.x + dx * t - o.x,
+    cz = eye.z + dz * t - o.z;
+  if (cx * cx + cz * cz > o.r * o.r) return false;
+  return eye.y + (pt.y - eye.y) * t < o.top;
+}
 /** does the line of sight from the eye to the point pass through the draped table? */
 export function behindTable(eye: THREE.Vector3, pt: THREE.Vector3) {
   let t0 = 0,
@@ -96,6 +120,7 @@ function seesPoint(eye: THREE.Vector3, dir: THREE.Vector3, pt: THREE.Vector3, ha
   const along = _r.dot(dir);
   if (along <= 0) return false;
   if (behindTable(eye, pt)) return false;
+  for (const o of OCC) if (blocks(o, eye, pt)) return false;
   const off = Math.sqrt(Math.max(0, _r.lengthSq() - along * along));
   return off < Math.min(Math.tan(half) * along, cap);
 }
@@ -116,6 +141,9 @@ export class GazeSim {
   caughtThisTrick = 0;
   /** catches only count while a trick is live */
   secretLive = true;
+  /** the spotlight darkens the rest of the stage: far eyes resolve less */
+  dim = 1;
+  occluders: Occluder[] = [];
   onCatch: ((p: Person, i: number) => void) | null = null;
 
   constructor(seats: Seat[], seed = 1) {
@@ -180,6 +208,7 @@ export class GazeSim {
     if (ty === 'kid' && t.bright) s += 0.4;
     if (ty === 'sceptic' && t.stillHand) s += 0.9;
     if (ty === 'rival' && t.secretHand) s += 0.8;
+    if (t.lure) s += t.lure * (ty === 'sceptic' ? 0.45 : ty === 'rival' ? 0.55 : ty === 'kid' ? 1.3 : ty === 'drunk' ? 1.2 : 1);
     // people behind the magician see his back: the still hand is plainer to them
     if (t.stillHand && p.seat.head.z > 0.0) s += 0.3;
     return s;
@@ -191,6 +220,11 @@ export class GazeSim {
     this.popularity.clear();
     const secret = this.secretPoint;
     let caughtNow = 0;
+    // a gimmick going off right now: even a sceptic's habits wait a beat
+    let spectacle = false;
+    for (const t of targets) if (t.lure && (t.flashAge < 0.9 || t.soundAge < 0.9)) spectacle = true;
+    OCC.length = 0;
+    OCC.push(...this.occluders);
     for (let i = 0; i < this.people.length; i++) {
       const p = this.people[i];
       // ---- choose what to look at ----
@@ -219,6 +253,7 @@ export class GazeSim {
       if (p.type === 'sceptic') {
         p.wanderT -= dt;
         if (p.wanderT < -(2.2 + this.R() * 1.6)) p.wanderT = 0.8 + this.R() * 0.5;
+        if (spectacle && p.wanderT > 0) p.wanderT = Math.min(p.wanderT, 0) - 0.4;
         if (p.wanderT > 0 && byId.has('face')) best = 'face';
       }
       if (best !== p.target) {
@@ -262,7 +297,7 @@ export class GazeSim {
       if (secret && this.secretLive) {
         const half = p.type === 'camera' ? 6 * DEG : p.type === 'filmer' ? 6 * DEG : CONE_HALF;
         // the cone widens with distance, but a far-off eye only resolves a spot so big
-        const cap = p.type === 'camera' ? 0.28 : p.type === 'filmer' ? 0.36 : SPOT_MAX;
+        const cap = (p.type === 'camera' ? 0.28 : p.type === 'filmer' ? 0.36 : SPOT_MAX) * (p.type === 'camera' ? 1 : this.dim);
         inCone = seesPoint(p.eye, p.dir, secret, half, cap);
         if (!inCone && p.type === 'filmer' && p.history.length) {
           // the phone trails the eyes by about a second: it films where they were looking

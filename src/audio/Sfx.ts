@@ -458,7 +458,7 @@ export class Sfx {
   }
 
   /** a short, physical bang (gimmick) */
-  bang() {
+  bang(gain = 1) {
     if (!this.ctx) return;
     const ctx = this.ctx;
     const t = ctx.currentTime;
@@ -468,9 +468,111 @@ export class Sfx {
     f.frequency.setValueAtTime(5000, t);
     f.frequency.exponentialRampToValueAtTime(200, t + 0.5);
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.9, t);
+    g.gain.setValueAtTime(0.9 * gain, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
     s.connect(f).connect(g).connect(this.out(1, 1));
+  }
+
+  /** a dove leaving the sleeve: quick soft wingbeats that fade upward */
+  flutter() {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t0 = ctx.currentTime;
+    for (let i = 0; i < 14; i++) {
+      const t = t0 + i * 0.055 + (i > 6 ? (i - 6) * 0.02 : 0);
+      const s = ctx.createBufferSource();
+      s.buffer = this.noiseBuf;
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 900 + (i % 3) * 300;
+      f.Q.value = 1.4;
+      const g = ctx.createGain();
+      const a = 0.1 * (1 - i / 16);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(a, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + 0.06);
+      s.connect(f).connect(g).connect(this.out(0.8, 0.6));
+      s.start(t, Math.random() * 1.5, 0.08);
+    }
+  }
+
+  /** someone in the house shouts: a rough, vowel-ish bark from one side */
+  shout(pan = 0) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(170, t);
+    o.frequency.linearRampToValueAtTime(230, t + 0.12);
+    o.frequency.linearRampToValueAtTime(150, t + 0.42);
+    const p = ctx.createStereoPanner();
+    p.pan.value = Math.max(-1, Math.min(1, pan));
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.09, t + 0.03);
+    g.gain.setValueAtTime(0.09, t + 0.3);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+    for (const [fq, q] of [[650, 6], [1150, 7], [2400, 5]]) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = fq;
+      f.Q.value = q;
+      o.connect(f).connect(g);
+    }
+    g.connect(p).connect(this.out(0.7, 0.7));
+    o.start(t);
+    o.stop(t + 0.55);
+  }
+
+  /** the follow spot's shutter: a heavy mechanical clunk and a hum */
+  clunk() {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(140, t);
+    o.frequency.exponentialRampToValueAtTime(55, t + 0.12);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.35, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    o.connect(g).connect(this.out(0.9, 0.4));
+    o.start(t);
+    o.stop(t + 0.25);
+    const h = ctx.createOscillator();
+    h.frequency.value = 120;
+    const hg = ctx.createGain();
+    hg.gain.setValueAtTime(0, t);
+    hg.gain.linearRampToValueAtTime(0.025, t + 0.2);
+    hg.gain.linearRampToValueAtTime(0.0, t + 3.2);
+    h.connect(hg).connect(this.out(0.5, 0.2));
+    h.start(t);
+    h.stop(t + 3.3);
+  }
+
+  /** the assistant's entrance: a bright brass-ish sting */
+  sting() {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    [392, 494, 587, 784].forEach((fq, i) => {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = fq;
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(600, t);
+      f.frequency.linearRampToValueAtTime(2600, t + 0.12);
+      const g = ctx.createGain();
+      const st = t + i * 0.03;
+      g.gain.setValueAtTime(0, st);
+      g.gain.linearRampToValueAtTime(0.05, st + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, st + 0.9);
+      o.connect(f).connect(g).connect(this.out(0.8, 0.9));
+      o.start(st);
+      o.stop(st + 1);
+    });
   }
 
   /** flash paper: a bright crackling whump */

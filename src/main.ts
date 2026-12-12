@@ -16,6 +16,9 @@ import type { SecretKey } from './game/Tricks';
 import { ReplayPlayer, type ReplayEvent } from './game/Replay';
 import { ReplayUi } from './ui/ReplayUi';
 import { Clip } from './ui/Clip';
+import { Career, CAREER } from './game/Career';
+import { GreenRoom } from './ui/GreenRoom';
+import { GIMMICKS, type GimmickId } from './game/Gimmicks';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('gl') as HTMLCanvasElement;
@@ -65,7 +68,9 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space') {
     e.preventDefault();
     show.perf.patter();
-  } else if (KEYS[e.code]) show.perf.keyDown(KEYS[e.code]);
+  } else if (e.code === 'KeyQ') show.useGimmick(0);
+  else if (e.code === 'KeyE') show.useGimmick(1);
+  else if (KEYS[e.code]) show.perf.keyDown(KEYS[e.code]);
 });
 addEventListener('keyup', (e) => {
   if (KEYS[e.code]) show.perf?.keyUp(KEYS[e.code]);
@@ -92,27 +97,85 @@ function aim() {
   w.showAim.clamp(lo, hi);
 }
 
-// ---------------- start ----------------
+// ---------------- start, the career ----------------
+const career = new Career();
+const green = new GreenRoom(document.getElementById('ui')!, career, venues);
+
+function testSlots(): [GimmickId | null, GimmickId | null] {
+  const g = (params.get('gimmicks') ?? '').split(',').filter((x) => x in GIMMICKS) as GimmickId[];
+  return [g[0] ?? null, g[1] ?? null];
+}
+
+function disposeWorld(old: World) {
+  old.feed?.rt.dispose();
+  old.scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.geometry) m.geometry.dispose();
+    const mat = m.material as THREE.Material | THREE.Material[] | undefined;
+    if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
+    else mat?.dispose();
+  });
+}
+
+/** put a fresh room on stage and start the night */
+function playVenue(id: string, mode: 'tutorial' | 'venue') {
+  const old = w;
+  venue = venues.find((x) => x.id === id) ?? venues[0];
+  w = new World(venue);
+  disposeWorld(old);
+  fit();
+  show = new Show(w, hud, venue);
+  show.slots = [...career.s.slots];
+  wire();
+  hud.hideResult();
+  show.open(mode);
+}
+
 function begin() {
   sfx.start();
   sfx.loadVoices('audio/voice/');
-  show.open(params.has('skip'));
+  if (params.has('skip')) {
+    show.slots = params.has('gimmicks') ? testSlots() : [...career.s.slots];
+    show.open('skip');
+  } else {
+    show.slots = [...career.s.slots];
+    show.open('tutorial');
+  }
 }
-show.onEnd = () => {
-  // next venue in the list (the career comes later)
-  const i = venues.indexOf(venue);
-  venue = venues[(i + 1) % venues.length];
-  w = new World(venue);
-  fit();
-  show = new Show(w, hud, venue);
-  wire();
-  hud.hideResult();
-  show.open(true);
+function toGreenRoom() {
+  sfx.start();
+  sfx.loadVoices('audio/voice/');
+  hud.setPrompt(null);
+  green.open(null);
+}
+green.onBook = (id) => playVenue(id, 'venue');
+green.onNewCareer = () => {
+  career.reset();
+  playVenue('palace', 'tutorial');
 };
+function onShowEnd(s: Show) {
+  const v = s.venue;
+  const reachBefore = career.s.reach;
+  const res = career.finishShow(v.id, { dropped: s.dropped, landed: s.landed, of: v.setList.length, caught: s.caughtTotal, tips: s.money, fee: v.pay });
+  hud.hideResult();
+  hud.setPrompt(null);
+  green.open({
+    venue: v.id,
+    dropped: s.dropped,
+    landed: s.landed,
+    of: v.setList.length,
+    tips: s.money,
+    fee: v.pay,
+    stars: res.stars,
+    movedUp: career.s.reach > reachBefore ? CAREER[career.s.reach] : null,
+  });
+}
 function wire() {
   (window as any).__w = w;
   (window as any).__show = show;
+  (window as any).__career = career;
   show.onReplay = startReplay;
+  show.onEnd = onShowEnd;
 }
 
 // ---------------- the replay booth ----------------
@@ -123,6 +186,14 @@ function replaySound(e: ReplayEvent) {
     if (e.who) sfx.gasp(1);
     else sfx.groan();
   } else if (e.kind === 'heckle') sfx.laugh();
+  else if (e.kind === 'gimmick') {
+    const id = e.name;
+    if (id === 'flash') sfx.flashPaper();
+    else if (id === 'bang') sfx.bang(0.7);
+    else if (id === 'dove') sfx.flutter();
+    else if (id === 'spotlight') sfx.clunk();
+    else if (id === 'assistant') sfx.sting();
+  }
 }
 function startReplay() {
   if (!show.perf) return;
@@ -185,7 +256,7 @@ wire();
 if (params.has('skip')) {
   hud.title.classList.add('hide');
   begin();
-} else hud.showTitle(begin);
+} else hud.showTitle(begin, Career.exists() && career.s.shows > 0 ? toGreenRoom : undefined);
 
 // ---------------- loop ----------------
 let last = performance.now();
@@ -222,6 +293,7 @@ function frame(now: number) {
   const raw = Math.min(0.05, (now - last) / 1000);
   last = now;
   step(raw);
+  if (w.feed && frames % 2 === 0) r.renderTo(w.feed.rt, w.scene, w.feed.cam, w.feed.screens);
   r.render(w.scene, replay ? replay.camera : w.camera, raw);
   if (replay && clip.active) clip.frame(canvas, clipLabel(), replay.circled, replay.circledAge);
   hud.moveCursor(px.x, px.y, show.state !== 'trick' || !!replay);

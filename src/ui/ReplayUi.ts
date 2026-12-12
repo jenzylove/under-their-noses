@@ -1,3 +1,4 @@
+import { GIMMICKS, type GimmickId } from '../game/Gimmicks';
 import type { ReplayPlayer, ReplayView } from '../game/Replay';
 
 const h = (tag: string, cls = '', html = '') => {
@@ -130,7 +131,7 @@ export class ReplayUi {
       const t = h('b', 'tick ' + ev.kind);
       t.style.left = (ev.t / d) * 100 + '%';
       if (ev.end !== undefined) t.style.width = ((ev.end - ev.t) / d) * 100 + '%';
-      t.title = ev.kind === 'catch' ? 'Someone caught it' : ev.kind === 'reveal' ? 'The reveal' : ev.kind === 'heckle' ? 'The heckle' : 'The ' + ev.kind;
+      t.title = ev.kind === 'catch' ? 'Someone caught it' : ev.kind === 'reveal' ? 'The reveal' : ev.kind === 'heckle' ? 'The heckle' : ev.kind === 'gimmick' ? (GIMMICKS[ev.name as GimmickId]?.name ?? 'A gimmick') : 'The ' + ev.kind;
       this.track.append(t);
     }
     this.el.classList.add('on');

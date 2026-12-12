@@ -21,6 +21,8 @@ canvas#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: blo
 .title .sub { font-family: var(--serif); font-size: clamp(16px, 1.6vw, 26px); color: var(--ink-dim); letter-spacing: 0.04em; }
 .title .go { margin-top: 3vh; font-family: var(--sans); font-size: 13px; letter-spacing: 0.32em; text-transform: uppercase; color: var(--gold); border: 1px solid rgba(232, 199, 122, 0.5); padding: 14px 30px; border-radius: 999px; background: rgba(20, 10, 4, 0.4); cursor: pointer; transition: background 0.2s, color 0.2s; }
 .title .go:hover { background: var(--gold); color: #120a04; }
+.title .again { font-family: var(--sans); font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--ink-dim); background: none; border: none; cursor: pointer; padding: 8px; }
+.title .again:hover { color: var(--ink); }
 .title .fine { position: absolute; bottom: 3vh; font-size: 12px; color: rgba(243, 234, 219, 0.4); letter-spacing: 0.06em; }
 
 /* ---------- top-left: trick card ---------- */
@@ -133,3 +135,57 @@ body.replaying #ui .trick, body.replaying #ui .house, body.replaying #ui .prompt
 .replay-bar .tick.catch { background: var(--red); width: 3px; box-shadow: 0 0 8px var(--red); }
 .replay-bar .tick.reveal { background: #fff; width: 3px; box-shadow: 0 0 8px #fff; }
 .replay-bar .tick.heckle { background: var(--red); width: 5px; }
+.replay-bar .tick.gimmick { background: #9fd8ff; width: 3px; box-shadow: 0 0 8px #9fd8ff; }
+
+/* ---------- bottom right: gimmick slots ---------- */
+.gimmicks { position: absolute; right: 3vw; bottom: 4.5vh; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; opacity: 0; transition: opacity 0.5s; }
+.gimmicks.on { opacity: 1; }
+.gimmicks .g { display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border-radius: 999px; background: var(--panel); border: 1px solid rgba(232, 199, 122, 0.28); transition: opacity 0.3s, filter 0.3s; }
+.gimmicks .g .k { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: #120a04; background: var(--gold); }
+.gimmicks .g .n { font-family: var(--serif); font-style: italic; font-size: 17px; }
+.gimmicks .g.used { opacity: 0.35; filter: saturate(0); }
+.gimmicks .g.empty { opacity: 0.4; }
+.gimmicks .g.empty .k { background: rgba(255,255,255,0.25); }
+
+/* ---------- the green room ---------- */
+.green { position: absolute; inset: 0; overflow-y: auto; pointer-events: none; opacity: 0; transition: opacity 0.7s ease; background: radial-gradient(ellipse at 30% 0%, rgba(70, 30, 12, 0.5), transparent 60%), radial-gradient(ellipse at 80% 100%, rgba(40, 6, 14, 0.55), transparent 60%), rgba(6, 3, 3, 0.94); }
+.green.on { opacity: 1; pointer-events: auto; }
+.green .wrap { max-width: 1180px; margin: 0 auto; padding: 6vh 4vw 5vh; }
+.green header { text-align: center; margin-bottom: 3vh; }
+.green .kicker { font-size: 11px; letter-spacing: 0.34em; text-transform: uppercase; color: var(--gold-dim); }
+.green h2 { font-family: var(--serif); font-style: italic; font-weight: 500; font-size: clamp(40px, 4.6vw, 76px); margin: 6px 0 8px; text-shadow: 0 0 30px rgba(255, 190, 120, 0.2); }
+.green .tin { font-size: 14px; color: var(--ink-dim); letter-spacing: 0.04em; }
+.green .tin b { color: var(--gold); font-weight: 600; font-size: 18px; }
+.green .tin span { margin: 0 8px; opacity: 0.5; }
+.green .night { margin: 0 auto 3vh; max-width: 720px; padding: 18px 24px; border-radius: 14px; background: rgba(232, 199, 122, 0.07); border: 1px solid rgba(232, 199, 122, 0.3); text-align: center; }
+.green .night.bad { background: rgba(255, 74, 58, 0.07); border-color: rgba(255, 74, 58, 0.35); }
+.green .night .h { font-family: var(--serif); font-style: italic; font-size: 30px; }
+.green .night .st, .green .rs { color: var(--gold); letter-spacing: 0.12em; font-family: var(--sans); font-style: normal; font-size: 15px; }
+.green .night .l { margin-top: 6px; color: var(--ink-dim); line-height: 1.5; }
+.green .night .up { margin-top: 10px; color: var(--ink); }
+.green .night .up b { color: var(--gold); font-weight: 600; }
+.green .topped { text-align: center; font-family: var(--serif); font-style: italic; font-size: 22px; color: var(--gold); margin-bottom: 3vh; }
+.green .cols { display: grid; grid-template-columns: 1.35fr 1fr; gap: 3vw; }
+.green h3 { font-size: 11px; letter-spacing: 0.34em; text-transform: uppercase; color: var(--gold-dim); font-weight: 600; margin: 0 0 14px; }
+.green .hint { font-size: 13px; color: var(--ink-dim); line-height: 1.5; margin: -4px 0 14px; }
+.green .rooms, .green .trunk { display: flex; flex-direction: column; gap: 10px; }
+.green .room, .green .gim { padding: 14px 18px; border-radius: 12px; background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.07); transition: border-color 0.2s, background 0.2s; }
+.green .room.sug { border-color: rgba(232, 199, 122, 0.55); background: rgba(232, 199, 122, 0.06); box-shadow: 0 0 40px rgba(232, 199, 122, 0.06); }
+.green .room.locked { opacity: 0.42; }
+.green .rtop, .green .gtop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.green .rn, .green .gn { font-family: var(--serif); font-style: italic; font-size: 23px; }
+.green .rb, .green .gp { font-size: 13px; color: var(--ink-dim); line-height: 1.45; margin-top: 4px; }
+.green .rm { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(243, 234, 219, 0.42); margin-top: 8px; }
+.green .ra { margin-top: 10px; }
+.green button { font-family: var(--sans); font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); border: 1px solid rgba(232, 199, 122, 0.45); padding: 9px 18px; border-radius: 999px; background: rgba(20, 10, 4, 0.4); cursor: pointer; transition: background 0.2s, color 0.2s, opacity 0.2s; }
+.green button:hover:not([disabled]) { background: var(--gold); color: #120a04; }
+.green button.primary { background: var(--gold); color: #120a04; }
+.green button[disabled] { opacity: 0.35; cursor: default; }
+.green .slot { padding: 6px 0; width: 34px; letter-spacing: 0; font-weight: 600; margin-left: 6px; }
+.green .slot.on { background: var(--gold); color: #120a04; }
+.green .gim.owned { border-color: rgba(232, 199, 122, 0.22); }
+.green .cold { font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--red); }
+.green footer { text-align: center; margin-top: 5vh; }
+.green footer .reset { border-color: rgba(255, 255, 255, 0.16); color: rgba(243, 234, 219, 0.5); }
+.green footer .reset:hover { background: rgba(255, 74, 58, 0.8); color: #fff; }
+@media (max-width: 900px) { .green .cols { grid-template-columns: 1fr; } }

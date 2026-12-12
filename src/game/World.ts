@@ -7,6 +7,7 @@ import { Venue } from './venues';
 import { gold, makeProp, PropKind } from '../render/Props';
 import { PoseName } from '../render/Hand';
 import { clamp, damp, noise1, smooth } from '../util';
+import { Gimmicks } from './Gimmicks';
 
 export type HolderType = 'show' | 'secret' | 'spot' | 'pocket' | 'hidden' | 'inside' | 'free';
 export interface Holder {
@@ -72,6 +73,13 @@ export class World {
   talkPower = 1;
   /** temporary attention magnets (dove, bang, spotlight, assistant) */
   extraTargets: Target[] = [];
+  /** noise from the house itself: a drunk shouting, a phone going off */
+  crowdTargets: Target[] = [];
+  /** the spotlight's extra pull on the show hand */
+  showBoost = 0;
+  fx!: Gimmicks;
+  /** Vegas: the crew's camera feeds the big screen and a monitor at your feet */
+  feed: { rt: THREE.WebGLRenderTarget; cam: THREE.PerspectiveCamera; screens: THREE.Object3D[]; aim: THREE.Vector3 } | null = null;
   flashAge = { show: 9, secret: 9, face: 9 };
   soundAge = { show: 9, face: 9 };
   targets: Target[] = [];
@@ -108,6 +116,42 @@ export class World {
     this.thread.layers.set(BODY_LAYER);
     this.thread.visible = false;
     this.scene.add(this.thread);
+    this.fx = new Gimmicks(this);
+    this.scene.add(this.fx.group);
+    if (venue.kind === 'vegas') this.buildFeed();
+  }
+
+  private buildFeed() {
+    const rt = new THREE.WebGLRenderTarget(512, 288, { type: THREE.HalfFloatType });
+    const cam = new THREE.PerspectiveCamera(15, 16 / 9, 0.05, 40);
+    cam.layers.enable(BODY_LAYER);
+    cam.position.set(2.5, 1.55, -2.35);
+    const mat = new THREE.MeshBasicMaterial({ map: rt.texture, toneMapped: true });
+    mat.color.setScalar(1.35);
+    mat.side = THREE.DoubleSide;
+    const screens: THREE.Object3D[] = [];
+    const big = this.theatre.bigScreen;
+    if (big) {
+      big.material = mat;
+      screens.push(big);
+    }
+    // a confidence monitor on the stage lip, angled up at you
+    const wedge = new THREE.Group();
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.36, 0.26), new THREE.MeshStandardMaterial({ color: 0x0b0b0d, roughness: 0.5, metalness: 0.3 }));
+    wedge.add(box);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.304), mat);
+    face.position.z = 0.131;
+    wedge.add(face);
+    const tally = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2a2a, toneMapped: false }));
+    tally.position.set(0.25, 0.15, 0.132);
+    wedge.add(tally);
+    wedge.position.set(0.82, 0.2, -1.32);
+    wedge.lookAt(this.camBase);
+    this.scene.add(wedge);
+    screens.push(face);
+    // the crew's camera sees hands, not the gaze beams you see
+    screens.push(this.audience.beams);
+    this.feed = { rt, cam, screens, aim: this.magician.show.gripWorld(new THREE.Vector3()) };
   }
 
   addObject(id: string, kind: PropKind, holder: Holder, opts: { rank?: string; suit?: '♠' | '♥' | '♦' | '♣'; color?: number; bright?: boolean; restRot?: THREE.Euler; heldRot?: THREE.Euler; restOffset?: THREE.Vector3 } = {}) {
@@ -140,6 +184,7 @@ export class World {
     this.objects.clear();
     this.mouthShow = false;
     this.threadObj = null;
+    this.fx?.reset();
   }
 
   anchorOf(h: Holder, out = new THREE.Vector3()): THREE.Vector3 {
@@ -240,7 +285,7 @@ export class World {
     const secret = this.magician.secret;
     const showSpeed = this.showSpeed;
     const secretSpeed = this.secretSpeed;
-    T.push({ id: 'show', pos: show.gripWorld(new THREE.Vector3()), speed: showSpeed, flashAge: this.flashAge.show, soundAge: this.soundAge.show, bright: this.heldBright('show'), hands: false });
+    T.push({ id: 'show', pos: show.gripWorld(new THREE.Vector3()), speed: showSpeed, flashAge: this.flashAge.show, soundAge: this.soundAge.show, bright: this.heldBright('show'), hands: false, base: this.showBoost });
     T.push({
       id: 'secret',
       pos: secret.gripWorld(new THREE.Vector3()),
@@ -259,7 +304,7 @@ export class World {
       if (o.holder.type === 'show' || o.holder.type === 'secret' || !o.mesh.visible) continue;
       T.push({ id: o.id, pos: o.mesh.position.clone(), speed: o.speed, flashAge: o.flashAge, soundAge: o.soundAge, bright: o.bright, base: 0.12 });
     }
-    T.push(...this.extraTargets);
+    T.push(...this.extraTargets, ...this.crowdTargets);
     this.targets = T;
     return T;
   }
@@ -288,6 +333,11 @@ export class World {
     this.flashAge.face += dt;
     this.soundAge.show += dt;
     this.soundAge.face += dt;
+    for (const e of this.crowdTargets) {
+      e.flashAge += dt;
+      e.soundAge += dt;
+    }
+    this.crowdTargets = this.crowdTargets.filter((e) => e.soundAge < 1.3);
     for (const e of this.extraTargets) {
       e.flashAge += dt;
       e.soundAge += dt;
@@ -324,6 +374,13 @@ export class World {
       pos.needsUpdate = true;
     }
     this.theatre.update(dt);
+    this.fx.update(dt);
+    if (this.feed) {
+      // the operator follows the show hand, a little behind it
+      const f = this.feed;
+      f.aim.lerp(m.show.gripWorld(new THREE.Vector3()), 1 - Math.exp(-4 * dt));
+      f.cam.lookAt(f.aim);
+    }
     // no gaze through a closed curtain
     const c = this.theatre.curtain;
     this.audience.beamMaster = c ? smooth(clamp((c.open - 0.55) / 0.45, 0, 1)) : 1;

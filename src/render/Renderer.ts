@@ -62,6 +62,19 @@ export class Renderer {
     this.composer.setSize(w, h, false);
   }
 
+  /** a live picture for an in-world screen: no post, no shadow refresh */
+  renderTo(target: THREE.WebGLRenderTarget, scene: THREE.Scene, camera: THREE.Camera, hide: THREE.Object3D[]) {
+    const r = this.renderer;
+    const auto = r.shadowMap.autoUpdate;
+    r.shadowMap.autoUpdate = false;
+    for (const h of hide) h.visible = false;
+    r.setRenderTarget(target);
+    r.render(scene, camera);
+    r.setRenderTarget(null);
+    for (const h of hide) h.visible = true;
+    r.shadowMap.autoUpdate = auto;
+  }
+
   render(scene: THREE.Scene, camera: THREE.Camera, dt: number) {
     this.renderPass.mainScene = scene;
     this.renderPass.mainCamera = camera;

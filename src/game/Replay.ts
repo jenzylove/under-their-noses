@@ -10,7 +10,8 @@ const PER = 5; // dir, heat, standing
 
 export interface ReplayEvent {
   t: number;
-  kind: 'catch' | 'steal' | 'load' | 'ditch' | 'reveal' | 'heckle' | 'judge';
+  kind: 'catch' | 'steal' | 'load' | 'ditch' | 'reveal' | 'heckle' | 'judge' | 'gimmick';
+  name?: string;
   who?: number;
   end?: number;
 }
@@ -58,7 +59,8 @@ export class Recorder {
     this.acc = 0;
     // objects can appear mid-trick (rare): keep a stable list
     for (const id of w.objects.keys()) if (!this.objIds.includes(id)) this.objIds.push(id);
-    const n = 2 * HAND + 2 + 4 + this.objIds.length * OBJ + this.people * PER;
+    const fx = w.fx.snapshot();
+    const n = 2 * HAND + 2 + 4 + this.objIds.length * OBJ + this.people * PER + 1 + fx.length;
     const f = new Float32Array(n);
     let o = 0;
     for (const rig of [w.magician.show, w.magician.secret]) {
@@ -104,6 +106,8 @@ export class Recorder {
       f[o++] = p.heat;
       f[o++] = p.standing;
     }
+    f[o++] = fx.length / 5;
+    for (const v of fx) f[o++] = v;
     this.frames.push(f);
     this.times.push(this.t);
   }
@@ -139,6 +143,7 @@ export class Recorder {
       }
       else if (e.ev === 'catch') ev.push({ t: e.t, kind: 'catch', who: e.data as number });
       else if (e.ev === 'reveal') ev.push({ t: e.t, kind: 'reveal' });
+      else if (e.ev === 'gimmick') ev.push({ t: e.t, kind: 'gimmick', name: e.data as string });
       else if (e.ev === 'heckle') ev.push({ t: e.t, kind: 'heckle', who: e.data as number });
       else if (e.ev === 'judge') ev.push({ t: e.t, kind: 'judge', who: (e.data as { landed: boolean })?.landed ? 1 : 0 });
     }
@@ -329,6 +334,7 @@ export class ReplayPlayer {
       pp.standing = L(o + 4);
       o += PER;
     }
+    w.fx.poseFrom(A, o + 1, A[o] | 0, t - rec.times[i]);
     // standing hecklers are driven by the audience view's set
     w.audience.hecklers.clear();
     people.forEach((pp, idx) => {
