@@ -188,8 +188,11 @@ export class Performance {
       sfx.bang();
       w.shake = 0.9;
       w.mouthShow = true;
+      w.soundAge.face = 0;
       this.presentT = 1.4;
       this.startReveal('face');
+      // a gunshot holds the room longer than a flourish
+      this.revealDur = 1.0;
       return;
     } else if (rev.kind === 'slap' && !held) {
       if (grip.y > TABLE_TOP + 0.16) return this.onToast('Bring your hand down to the table to slam it.');

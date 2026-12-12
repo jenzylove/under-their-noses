@@ -73,7 +73,7 @@ export class World {
   /** temporary attention magnets (dove, bang, spotlight, assistant) */
   extraTargets: Target[] = [];
   flashAge = { show: 9, secret: 9, face: 9 };
-  soundAge = { show: 9 };
+  soundAge = { show: 9, face: 9 };
   targets: Target[] = [];
   /** cursor-driven target for the show hand */
   showAim = new THREE.Vector3(0.18, 1.18, -0.3);
@@ -251,7 +251,7 @@ export class World {
       stillHand: secretSpeed < 0.12 || showSpeed > secretSpeed * 2,
       secretHand: true,
     });
-    T.push({ id: 'face', pos: this.magician.facePos(new THREE.Vector3()), speed: 0, flashAge: this.flashAge.face, soundAge: 9, face: true, talk: this.talking > 0 ? this.talkPower : 0 });
+    T.push({ id: 'face', pos: this.magician.facePos(new THREE.Vector3()), speed: 0, flashAge: this.flashAge.face, soundAge: this.soundAge.face, face: true, talk: this.talking > 0 ? this.talkPower : 0 });
     // cameras aim between the hands
     const mid = show.gripWorld(new THREE.Vector3()).add(secret.gripWorld(new THREE.Vector3())).multiplyScalar(0.5);
     T.push({ id: 'hands', pos: mid, speed: 0, flashAge: 9, soundAge: 9, hands: true, base: -5 });
@@ -287,6 +287,7 @@ export class World {
     this.flashAge.secret += dt;
     this.flashAge.face += dt;
     this.soundAge.show += dt;
+    this.soundAge.face += dt;
     for (const e of this.extraTargets) {
       e.flashAge += dt;
       e.soundAge += dt;
