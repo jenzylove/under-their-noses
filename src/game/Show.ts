@@ -1,4 +1,5 @@
 import { World } from './World';
+import { platform } from '../platform/opengame';
 import { Venue } from './venues';
 import { Performance } from './Performance';
 import { TRICKS } from './Tricks';
@@ -233,6 +234,9 @@ export class Show {
     this.caughtTotal += r.caught;
     if (r.landed) {
       this.landed++;
+      if (r.share > 0.85) platform.unlock('first_gasp');
+      if (r.size > 0 && r.amazed >= r.size) platform.unlock('whole_house');
+      if (def.id === 'bullet-catch') platform.unlock('bullet_catch');
       this.mood = Math.min(1, this.mood + 0.15 + r.share * 0.1);
     } else {
       this.fails++;

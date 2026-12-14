@@ -1,0 +1,10 @@
+{
+  "leaderboards": [{ "key": "night_takings", "label": "Best night's takings", "order": "desc", "min": 0, "max": 100000 }],
+  "achievements": [
+    { "id": "first_gasp", "title": "They gasp", "description": "Land a trick so cleanly the whole house gasps." },
+    { "id": "whole_house", "title": "Not one of them saw it", "description": "Amaze every single person in the room with one trick." },
+    { "id": "clean_show", "title": "Clean hands", "description": "Finish a whole show without anyone catching you." },
+    { "id": "starfall", "title": "The Starfall Room", "description": "Play a full show in Las Vegas with the cameras on your hands." },
+    { "id": "bullet_catch", "title": "Catch the bullet", "description": "Land the bullet catch." }
+  ]
+}

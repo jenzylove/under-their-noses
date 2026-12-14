@@ -11,6 +11,7 @@ import { makeVenues } from './game/venues';
 import { Hud } from './ui/Hud';
 import { Show } from './game/Show';
 import { sfx } from './audio/Sfx';
+import { platform } from './platform/opengame';
 import { voiceId, voiceRole } from './audio/voiceLines';
 import { loadPropModels } from './render/PropModels';
 import { TABLE_TOP } from './render/Theatre';
@@ -28,6 +29,14 @@ const r = new Renderer(canvas);
 (window as any).__r = r;
 const venues = makeVenues();
 let venue = venues.find((x) => x.id === (params.get('venue') ?? 'palace')) ?? venues[0];
+// OpenGame: started first, never waited on
+platform.start(
+  (p) => {
+    const ctx = sfx.ctx;
+    if (ctx) void (p ? ctx.suspend() : ctx.resume()).catch(() => {});
+  },
+  (m) => sfx.setMuted(m),
+);
 let w = new World(venue);
 const hud = new Hud(document.getElementById('ui')!);
 loadPropModels('props/');
@@ -166,6 +175,12 @@ function onShowEnd(s: Show) {
   const v = s.venue;
   const reachBefore = career.s.reach;
   const res = career.finishShow(v.id, { dropped: s.dropped, landed: s.landed, of: v.setList.length, caught: s.caughtTotal, tips: s.money, fee: v.pay });
+  if (!s.dropped) {
+    platform.takings(s.money + v.pay, v.name);
+    if (s.caughtTotal === 0) platform.unlock('clean_show');
+    if (v.id === 'vegas') platform.unlock('starfall');
+  }
+  platform.track('show_end', { board: v.id, result: s.dropped ? 'dropped' : 'curtain', score: s.landed });
   hud.hideResult();
   hud.setPrompt(null);
   green.open({
@@ -333,13 +348,15 @@ function frame(now: number) {
   last = now;
   gov.settle -= raw;
   govern(dtRaw);
-  step(raw);
+  // rested by the page (poster, hidden tab): keep drawing, stop the clock, no backlog on return
+  if (!platform.paused) step(raw);
   if (w.feed && frames % (r.q === 'low' ? 3 : 2) === 0) r.renderTo(w.feed.rt, w.scene, w.feed.cam, w.feed.screens);
   r.render(w.scene, replay ? replay.camera : w.camera, raw);
   if (replay && clip.active) clip.frame(canvas, clipLabel(), replay.circled, replay.circledAge);
   hud.setTags(replay ? [] : show.guide(), w.camera);
   hud.moveCursor(px.x, px.y, show.state !== 'trick' || !!replay);
   frames++;
+  if (frames === 2) platform.ready();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
