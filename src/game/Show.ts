@@ -125,6 +125,7 @@ export class Show {
     this.w.sim.watchfulness = 1 + this.fails * 0.25;
     const p = new Performance(this.w, def);
     p.onToast = (m, k) => this.hud.toast(m, k === 'warn' ? 'warn' : k ?? '');
+    p.onWhisper = (line, pan) => this.hud.sub('Someone in the crowd', line, 2.2, false, pan);
     p.onSub = (who, line, d) => this.hud.sub(who, line, d, who === 'Heckler', who === 'Heckler' && p.heckler >= 0 ? this.w.sim.people[p.heckler].eye.x / 6 : 0);
     p.onBeat = (b) => {
       if (b) {

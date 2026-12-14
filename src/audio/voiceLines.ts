@@ -26,6 +26,17 @@ export const SM = {
 /** drunks in the house */
 export const SHOUTS = ['Do one with cards!', "I've seen this one!", 'Show us your sleeves!', 'Woooo!', 'Is it in your pocket?', 'My uncle does that!'];
 
+/** someone is about to catch you: said under the breath, before the catch lands */
+export const WHISPERS: Record<string, string[]> = {
+  casual: ['Wait. Did his other hand just move?', 'Hang on, look at his left hand.'],
+  kid: ['Mum! His other hand!', "It's in his other hand!"],
+  sceptic: ['Watch the other hand.', 'There. The left hand.'],
+  drunk: ['Oi. The other one. The OTHER one.'],
+  filmer: ['Hold on, I got the left hand on video.'],
+  rival: ['Sloppy. Very sloppy.'],
+  camera: ['Camera two, stay on the left hand.'],
+};
+
 export type VoiceRole = 'stage' | 'magician' | 'heckler' | 'crowd';
 
 /** who speaks a subtitle; venue intros are read by the stage manager */

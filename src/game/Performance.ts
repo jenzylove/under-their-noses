@@ -6,7 +6,7 @@ import { CATCH_AT } from '../sim/Gaze';
 import { sfx } from '../audio/Sfx';
 import { smooth, clamp } from '../util';
 import { TABLE_TOP } from '../render/Theatre';
-import { PATTER } from '../audio/voiceLines';
+import { PATTER, WHISPERS } from '../audio/voiceLines';
 export { PATTER };
 
 const DUR: Record<SecretKey, number> = { A: 0.6, S: 0.9, D: 0.5 };
@@ -56,6 +56,10 @@ export class Performance {
   private revealSeen: Float32Array;
   hitstop = 0;
   result: PerfResult | null = null;
+  /** someone nearly caught you this trick and said so */
+  private whispered = false;
+  private murmurAt = -1;
+  onWhisper: (line: string, pan: number) => void = () => {};
   heckler = -1;
   /** a secret move has been completed: set-up watching stops counting */
   secretDone = false;
@@ -425,6 +429,24 @@ export class Performance {
     if (maxS > 0.25 && this.thumpT <= 0) {
       sfx.thump(maxS);
       this.thumpT = 0.75 - maxS * 0.35;
+    }
+    // the house hears it before you do: the murmur rises with the closest catch
+    const mur = Math.round((0.12 + 0.4 * Math.min(1, maxS)) * 20) / 20;
+    if (mur !== this.murmurAt) {
+      this.murmurAt = mur;
+      sfx.murmurLevel(mur);
+    }
+    // and the one who nearly has you says so, under their breath, once a trick
+    if (!this.whispered && this.state !== 'done') {
+      const people = w.sim.people;
+      for (let i = 0; i < people.length; i++) {
+        const p = people[i];
+        if (p.caught || p.suspicion / CATCH_AT < 0.62) continue;
+        const pool = WHISPERS[p.type] ?? WHISPERS.casual;
+        this.whispered = true;
+        this.onWhisper(pool[(Math.random() * pool.length) | 0], p.eye.x / 6);
+        break;
+      }
     }
 
     // ---- the reveal window ----

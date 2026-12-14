@@ -52,6 +52,7 @@ try {
   for (const l of V.PATTER) add('You', l);
   for (const l of Object.values(V.SM)) add('Stage manager', l);
   for (const l of V.SHOUTS) add('Someone in the crowd', l);
+  for (const l of Object.values(V.WHISPERS).flat()) add('Someone in the crowd', l);
   for (const t of Object.values(TRICKS)) {
     add('Heckler', t.heckle);
     for (const b of t.beats ?? []) add('Stage manager', b.whisper);
