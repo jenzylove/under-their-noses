@@ -216,9 +216,11 @@ export class ReplayPlayer {
     const a = this.w.audience;
     if (this.view.kind === 'seat') {
       a.hidden = this.view.idx;
+      a.cleared = this.blockers(this.view.idx);
       this.camera.fov = 44;
     } else {
       a.hidden = -1;
+      a.cleared = new Set();
       this.camera.fov = 34;
     }
     this.camera.updateProjectionMatrix();
@@ -230,6 +232,7 @@ export class ReplayPlayer {
       a.hidden = this.saved.hidden;
     }
     a.hidden = -1;
+    a.cleared = new Set();
     this.ring.visible = false;
     // leave the world on the last frame
     this.apply(this.rec.duration);
@@ -399,6 +402,38 @@ export class ReplayPlayer {
   }
   private camFocus = new THREE.Vector3();
 
+  /** how far the nearest head in front sits from this seat's line to the table (metres, capped) */
+  private clearance(idx: number) {
+    const people = this.w.sim.people;
+    const eye = people[idx].eye;
+    let best = 0.6;
+    for (let j = 0; j < people.length; j++) {
+      if (j === idx) continue;
+      best = Math.min(best, this.offLine(eye, people[j].seat.head));
+    }
+    return best;
+  }
+
+  /** distance of a head from the line eye to table, or a large number when it is not between them */
+  private offLine(eye: THREE.Vector3, head: THREE.Vector3) {
+    const seg = _tbl.clone().sub(eye);
+    const L = seg.length();
+    seg.divideScalar(L);
+    const r = head.clone().add(_hat).sub(eye);
+    const along = r.dot(seg);
+    if (along < 0.2 || along > L - 0.3) return 9;
+    return Math.sqrt(Math.max(0, r.lengthSq() - along * along));
+  }
+
+  /** heads (and hats) that would fill the frame from this seat */
+  private blockers(idx: number) {
+    const people = this.w.sim.people;
+    const eye = people[idx].eye;
+    const out = new Set<number>();
+    for (let j = 0; j < people.length; j++) if (j !== idx && this.offLine(eye, people[j].seat.head) < 0.32) out.add(j);
+    return out;
+  }
+
   /** seats worth offering: row 3, the sceptic, someone who caught you, the back row */
   seatChoices(): { label: string; idx: number }[] {
     const people = this.w.sim.people;
@@ -406,7 +441,8 @@ export class ReplayPlayer {
     const mid = (row: number) => {
       const inRow = people.map((p, i) => [p, i] as const).filter(([p]) => p.seat.row === row);
       if (!inRow.length) return -1;
-      inRow.sort((a, b) => Math.abs(a[0].seat.head.x) - Math.abs(b[0].seat.head.x));
+      // the clearest view of the table, then the most central
+      inRow.sort((a, b) => this.clearance(b[1]) - Math.abs(b[0].seat.head.x) * 0.15 - (this.clearance(a[1]) - Math.abs(a[0].seat.head.x) * 0.15));
       return inRow[0][1];
     };
     const r3 = mid(2);
@@ -422,3 +458,6 @@ export class ReplayPlayer {
     return out;
   }
 }
+
+const _tbl = new THREE.Vector3(0, 1.05, -0.36);
+const _hat = new THREE.Vector3(0, 0.12, 0);

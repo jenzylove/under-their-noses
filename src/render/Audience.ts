@@ -138,6 +138,8 @@ export class AudienceView {
   showAll = false;
   /** a person not drawn (the replay camera sits in their seat) */
   hidden = -1;
+  /** heads cleared out of a replay seat's line of sight */
+  cleared = new Set<number>();
   /** each person's eye position after the last update */
   eyePos: Float32Array = new Float32Array(0);
   /** beam colors follow each person's type (call after a type changes) */
@@ -496,7 +498,7 @@ export class AudienceView {
     for (let i = 0; i < sim.size; i++) {
       const p = sim.people[i];
       const seat = p.seat;
-      const sc = i === this.hidden ? 0.0001 : seat.scale;
+      const sc = i === this.hidden || this.cleared.has(i) ? 0.0001 : seat.scale;
       // head turns toward the gaze; body stays put
       const yawT = Math.atan2(p.dir.x, p.dir.z);
       const pitchT = -Math.asin(clamp(p.dir.y, -1, 1));
@@ -592,7 +594,7 @@ export class AudienceView {
       for (const f of this.focus) near = Math.max(near, 1 - clamp((f.distanceTo(end) - 0.15) / 0.55, 0, 1));
       const base = this.showAll ? 0.42 : 0.05 + 0.32 * near;
       const special = p.type === 'sceptic' || p.type === 'rival' || p.type === 'camera' ? 0.3 : 0;
-      const inten = i === this.hidden ? 0 : (base + special + p.heat * 0.8) * this.beamMaster;
+      const inten = i === this.hidden || this.cleared.has(i) ? 0 : (base + special + p.heat * 0.8) * this.beamMaster;
       col.copy(TYPE_COLOR[p.type]).lerp(HOT, p.heat);
       this.bColor.setXYZ(i, col.r, col.g, col.b);
       const endR = Math.min(Math.tan(CONE_HALF) * distToStage, SPOT_MAX) * 0.5;
@@ -602,7 +604,7 @@ export class AudienceView {
       // the pool sits where the gaze lands
       this.pPos.setXYZ(i, end.x, end.y, end.z);
       this.pCol.setXYZ(i, col.r, col.g, col.b);
-      this.pPar.setXY(i, endR * 1.25 + 0.02, i === this.hidden ? 0 : (0.01 + 0.018 * near + p.heat * 0.16 + special * 0.08) * this.beamMaster);
+      this.pPar.setXY(i, endR * 1.25 + 0.02, i === this.hidden || this.cleared.has(i) ? 0 : (0.01 + 0.018 * near + p.heat * 0.16 + special * 0.08) * this.beamMaster);
     }
     for (const mm of [this.bodies, this.collars, this.forearms, this.hands, this.heads, this.eyes, this.pupils, this.glasses, this.phones, ...this.hair.map((h) => h.mesh)]) mm.instanceMatrix.needsUpdate = true;
     for (const a of [this.bStart, this.bEnd, this.bColor, this.bParams, this.pPos, this.pCol, this.pPar]) a.needsUpdate = true;
