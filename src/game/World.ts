@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Theatre, TABLE_POS, TABLE_TOP } from '../render/Theatre';
 import { Magician, ORIENT, OrientName, BODY_LAYER } from '../render/Magician';
 import { AudienceView } from '../render/Audience';
+import { GazeLight } from '../render/GazeLight';
 import { GazeSim, Target } from '../sim/Gaze';
 import { Venue } from './venues';
 import { gold, makeProp, PropKind } from '../render/Props';
@@ -57,6 +58,8 @@ export class World {
   magician: Magician;
   sim: GazeSim;
   audience: AudienceView;
+  /** where the house is looking, painted on the table */
+  gazeLight: GazeLight;
   objects = new Map<string, StageObject>();
   camera: THREE.PerspectiveCamera;
   /** an over-the-shoulder camera with a slow sway, pushes in on reveals */
@@ -102,6 +105,8 @@ export class World {
     this.sim = new GazeSim(venue.seats, venue.id.length * 13);
     this.audience = new AudienceView(this.sim, venue.curtain);
     this.scene.add(this.audience.group);
+    this.gazeLight = new GazeLight(this.sim);
+    this.gazeLight.attach(this.audience.beams);
     this.camera = new THREE.PerspectiveCamera(52, 16 / 9, 0.05, 80);
     this.camera.position.copy(this.camBase);
     this.camera.lookAt(this.camLook);
@@ -387,6 +392,9 @@ export class World {
     // where the hands are, so the beams that matter are shown
     this.audience.focus = [m.show.gripWorld(new THREE.Vector3()), m.secret.gripWorld(new THREE.Vector3()), m.facePos(new THREE.Vector3())];
     this.audience.update(dt);
+    this.gazeLight.master = this.audience.beamMaster;
+    this.gazeLight.hidden = this.audience.hidden;
+    this.gazeLight.update(dt, this.sim.secretPoint);
     void clamp;
   }
 }

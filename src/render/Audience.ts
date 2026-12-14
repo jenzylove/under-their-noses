@@ -7,7 +7,7 @@ import { optionalArtTexture, meanLinear } from './art';
 import { outfitAtlas, outfitMaterial, OUTFITS } from './Outfits';
 import { proceduralFaceAtlas, bakedFaceAtlas, faceMaterial, EXPR, LOOK_FEMININE, LOOK_OLD, LOOK_BEARD } from './Faces';
 
-const TYPE_COLOR: Record<CrowdType, THREE.Color> = {
+export const TYPE_COLOR: Record<CrowdType, THREE.Color> = {
   casual: new THREE.Color(1.0, 0.84, 0.58),
   kid: new THREE.Color(0.62, 0.95, 1.0),
   sceptic: new THREE.Color(1.0, 0.18, 0.16),
@@ -16,7 +16,7 @@ const TYPE_COLOR: Record<CrowdType, THREE.Color> = {
   rival: new THREE.Color(0.78, 0.4, 1.0),
   camera: new THREE.Color(1.0, 0.1, 0.1),
 };
-const HOT = new THREE.Color(1.0, 0.12, 0.05);
+export const HOT = new THREE.Color(1.0, 0.12, 0.05);
 const HEAD_SCALE = 1.22;
 
 /** Beam geometry: a ring strip with (along, angle) attributes; the shader builds it per instance. */
