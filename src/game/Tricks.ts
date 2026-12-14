@@ -12,6 +12,8 @@ export interface Beat {
   done(p: Performance): boolean;
   /** optional whisper from the stage manager when the beat starts */
   whisper?: string;
+  /** lesson only: the house stays on your face until this beat is done */
+  holdFace?: boolean;
 }
 
 export interface TrickDef {
@@ -108,6 +110,7 @@ export const TRICKS: Record<string, TrickDef> = {
       {
         prompt: 'Their eyes are on your face. Hold A without moving: your secret hand takes the coin.',
         keys: ['Hold A'],
+        holdFace: true,
         done: (p) => inHolder(p.w, 'coin', 'secret'),
       },
       {

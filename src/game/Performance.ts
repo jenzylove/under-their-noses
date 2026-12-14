@@ -354,6 +354,11 @@ export class Performance {
     }
     this.t += dt;
     this.patterCool = Math.max(0, this.patterCool - dt);
+    // the first take is taught, not tested: the house waits on your face until it is done
+    if (this.currentBeat?.holdFace && this.talks > 0) {
+      w.talking = Math.max(w.talking, 0.4);
+      w.talkPower = Math.max(w.talkPower, 1);
+    }
     this.presentT = Math.max(0, this.presentT - dt);
     this.flourishT = Math.max(0, this.flourishT - dt);
     const showGrip = w.magician.show.gripWorld();
