@@ -123,6 +123,7 @@ export class AudienceView {
   pupils: THREE.InstancedMesh;
   glasses: THREE.InstancedMesh;
   phones: THREE.InstancedMesh;
+  cams: THREE.InstancedMesh;
   seats: THREE.InstancedMesh | null = null;
   beams: THREE.Mesh;
   /** where each gaze lands: a soft pool of light, so attention reads at a glance */
@@ -333,9 +334,16 @@ export class AudienceView {
     this.glasses = new THREE.InstancedMesh(mergeGeometries([...lens, bridge])!, new THREE.MeshStandardMaterial({ color: 0xc8a050, metalness: 0.9, roughness: 0.3 }), n);
 
     // phones held up by filmers
-    const filmers = sim.people.filter((p) => p.type === 'filmer' || p.type === 'camera').length;
+    const filmers = sim.people.filter((p) => p.type === 'filmer').length;
     this.phones = new THREE.InstancedMesh(new THREE.BoxGeometry(0.075, 0.14, 0.008), new THREE.MeshBasicMaterial({ color: 0xbfd8ff, toneMapped: false }), Math.max(1, filmers));
     this.phones.count = filmers;
+    // crew cameras: a dark body with a lens barrel, shoulder height
+    const crew = sim.people.filter((p) => p.type === 'camera').length;
+    const camBody = new THREE.BoxGeometry(0.13, 0.15, 0.3);
+    const camLens = new THREE.CylinderGeometry(0.045, 0.05, 0.12, 12).rotateX(Math.PI / 2).translate(0, 0, 0.2);
+    const camGeo = mergeGeometries([camBody.toNonIndexed(), camLens.toNonIndexed()])!;
+    this.cams = new THREE.InstancedMesh(camGeo, new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.45, metalness: 0.5 }), Math.max(1, crew));
+    this.cams.count = crew;
 
     this.headYaw = new Float32Array(n);
     this.headPitch = new Float32Array(n);
@@ -474,7 +482,7 @@ export class AudienceView {
     this.pools.renderOrder = 11;
     this.beams.add(this.pools);
 
-    this.group.add(this.bodies, this.forearms, this.hands, this.heads, ...this.hair.map((h) => h.mesh), this.eyes, this.pupils, this.glasses, this.phones, this.beams);
+    this.group.add(this.bodies, this.forearms, this.hands, this.heads, ...this.hair.map((h) => h.mesh), this.eyes, this.pupils, this.glasses, this.phones, this.cams, this.beams);
   }
 
   update(dt: number) {
@@ -495,6 +503,7 @@ export class AudienceView {
     const col = new THREE.Color();
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
     let phone = 0;
+    let cam = 0;
     const clap = this.applause > 0.05;
     for (let i = 0; i < sim.size; i++) {
       const p = sim.people[i];
@@ -574,10 +583,14 @@ export class AudienceView {
         m.compose(tmp, q, s);
         this.pupils.setMatrixAt(i * 2 + k2, this.paintedEyes ? zero : m);
       }
-      if ((p.type === 'filmer' || p.type === 'camera') && phone < this.phones.count) {
+      if (p.type === 'filmer' && phone < this.phones.count) {
         tmp.set(0.02, -0.05, 0.3).applyQuaternion(q).add(pos);
-        m.compose(tmp, q, s.set(p.type === 'camera' ? 3 : 1, p.type === 'camera' ? 1.6 : 1, p.type === 'camera' ? 8 : 1));
+        m.compose(tmp, q, s.set(1, 1, 1));
         this.phones.setMatrixAt(phone++, m);
+      } else if (p.type === 'camera' && cam < this.cams.count) {
+        tmp.set(0.17, 0.0, 0.12).applyQuaternion(q).add(pos);
+        m.compose(tmp, q, s.set(1, 1, 1));
+        this.cams.setMatrixAt(cam++, m);
       }
       // ---- beam ----
       const eye = tmp.set(0, 0.014, 0.1).multiplyScalar(hsc).applyQuaternion(q).add(pos);
@@ -607,7 +620,7 @@ export class AudienceView {
       this.pCol.setXYZ(i, col.r, col.g, col.b);
       this.pPar.setXY(i, endR * 1.25 + 0.02, i === this.hidden || this.cleared.has(i) ? 0 : (0.01 + 0.018 * near + p.heat * 0.16 + special * 0.08) * this.beamMaster);
     }
-    for (const mm of [this.bodies, this.collars, this.forearms, this.hands, this.heads, this.eyes, this.pupils, this.glasses, this.phones, ...this.hair.map((h) => h.mesh)]) mm.instanceMatrix.needsUpdate = true;
+    for (const mm of [this.bodies, this.collars, this.forearms, this.hands, this.heads, this.eyes, this.pupils, this.glasses, this.phones, this.cams, ...this.hair.map((h) => h.mesh)]) mm.instanceMatrix.needsUpdate = true;
     for (const a of [this.bStart, this.bEnd, this.bColor, this.bParams, this.pPos, this.pCol, this.pPar]) a.needsUpdate = true;
   }
 }

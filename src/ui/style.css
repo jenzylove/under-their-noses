@@ -25,7 +25,8 @@ canvas#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: blo
 .title .go:hover { background: var(--gold); color: #120a04; }
 .title .again { font-family: var(--sans); font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--ink-dim); background: none; border: none; cursor: pointer; padding: 8px; }
 .title .again:hover { color: var(--ink); }
-.title .fine { position: absolute; bottom: 3vh; font-size: 12px; color: rgba(243, 234, 219, 0.4); letter-spacing: 0.06em; }
+.title .fine { position: absolute; bottom: 3vh; font-size: 12px; color: rgba(243, 234, 219, 0.4); letter-spacing: 0.06em; text-align: center; }
+.title .fine .made { display: block; margin-top: 8px; font-size: 11px; color: rgba(243, 234, 219, 0.3); }
 
 /* ---------- top-left: trick card ---------- */
 .trick { position: absolute; left: 3vw; top: 3.4vh; max-width: 34vw; opacity: 0; transform: translateY(-6px); transition: opacity 0.6s, transform 0.6s; }

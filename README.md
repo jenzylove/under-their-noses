@@ -13,7 +13,7 @@ npm run build      # static files in dist/, index.html at the root
 npm run preview    # serve dist/
 ```
 
-The build is plain static files, about 1.3 MB, needs no network and carries no keys.
+The build is plain static files, about 12 MB, needs no network and carries no keys.
 
 ### Controls
 
@@ -38,50 +38,43 @@ After every trick you can watch it again from any seat in the house, or from the
 - `?skip&venue=vegas` jumps straight into a room (palace, street, bar, party, cruise, theatre, vegas).
 - `?skip&gimmicks=dove,assistant` puts two gimmicks in Q and E for testing.
 
-## Optional baked assets
+## Made with fal and ElevenLabs
 
-The game is complete without these. Out of the box everything you see is drawn by the game itself: the painted faces, the outfits, the damask walls, the props, and the sound is synthesised. The three scripts below run once on your own machine, write files into `public/`, and the next build swaps them in where they exist. The game never calls any of these services and the build carries no key.
+Every baked file is made once, offline, by a script in `scripts/`, and ships as a plain static file. The game never calls fal or ElevenLabs while you play and carries no key. Delete any file and the game falls back to the version it draws itself.
 
-Put the keys in a `.env` file at the repo root (it is git-ignored):
+| What | Made with | Where you see it |
+| --- | --- | --- |
+| 8 faces in 4 moods (calm, smile, gasp, frown) | fal: `fal-ai/flux/dev` for each calm face, `fal-ai/flux-pro/kontext` to edit the same face into each mood | Beside every whisper and heckle: the person who nearly caught you frowns, the heckler grins |
+| Theatre and cruise wallpaper, the wool on every outfit | fal: `fal-ai/flux/dev` | The walls of the Palace, the Grand and the Starfall Room, the cruise lounge, every coat in the house |
+| Cup, lemon, wand, knife and bullet | fal: `fal-ai/flux/dev` draws a studio photo, `fal-ai/trellis` turns it into a textured 3D model | On the table in every trick that uses them |
+| 51 spoken lines | ElevenLabs `eleven_multilingual_v2`, four voices | The stage manager, the magician's patter, hecklers, drunks and the whispers from people who nearly saw it |
 
-```
-FAL_KEY=...
-ELEVENLABS_API_KEY=...
-MESHY_API_KEY=...
-```
+Baked files come to about 10 MB in all (props 6.4 MB, voices 2.3 MB, art 1.2 MB).
 
-### Faces, wallpaper and cloth (fal)
-
-```
-npm run bake:art -- --list          # every prompt
-npm run bake:art                    # bakes what is missing into public/art/
-npm run bake:art -- --only=faces    # or wallpaper, or fabric
-```
-
-- **Faces:** 8 people times 4 moods (calm, smile, gasp, frown) into `public/art/faces/`. Each calm face comes from a text-to-image model (`fal-ai/flux/dev`) and the other moods are edits of that same picture (`fal-ai/flux-pro/kontext`), so a person keeps one face when they gasp. The game keeps every audience member's own skin tone and takes only the features from the pictures. All 32 must be there, or the game keeps its painted faces.
-- **Wallpaper:** one for the theatres and one for the cruise ship, into `public/art/set/`, in place of the drawn damask.
-- **Cloth:** a grey wool weave laid over every outfit, into `public/art/set/fabric.jpg`.
-
-That is about 36 paid calls. Swap models with `FAL_IMAGE_MODEL` and `FAL_EDIT_MODEL`. Look at the faces before you build: re-bake one that has hair across it or eyes far off centre. Expect 3 to 6 MB.
-
-### Voices (ElevenLabs)
+To bake again, put `FAL_KEY` and `ELEVENLABS_API_KEY` in a `.env` at the repo root (git ignored), then:
 
 ```
-npm run bake:audio -- --list   # the 41 lines it will record
-npm run bake:audio             # records what is missing into public/audio/voice/
+npm run bake:art -- --list     # every prompt; --only=faces|wallpaper|fabric, --force
+npm run bake:props -- --list   # the prop prompts; --only=cup,lemon, --force
+npm run bake:audio -- --list   # every line
 ```
 
-The stage manager, the magician's patter, the hecklers and the drunks each get a voice. Override any of them with `VOICE_STAGE`, `VOICE_MAGICIAN`, `VOICE_HECKLER` or `VOICE_CROWD` (ElevenLabs voice ids) in `.env`. Lines without a recording stay as subtitles. Expect about 1 to 2 MB in all.
+The prop script keeps each source photo in `scripts/.props-src/` (git ignored) so a bad one can be checked by eye. The game fits each model to its hand-built prop, turns the cup mouth down and gives the metal props their shine back.
 
-### Sculpted props (Meshy)
+## Performance
 
-```
-npm run bake:props -- --list   # the prompts
-npm run bake:props             # cup, lemon, wand, knife, bullet into public/props/
-npm run bake:props -- --only=lemon
-```
+Measured at 1920 x 1080 on an Intel Iris Xe laptop GPU in Chromium. The game starts on high and steps down on its own if a show drops below about 50 fps.
 
-Each prop is a Meshy text-to-3D preview then a textured refine, which uses Meshy credits. The game fits each model to the size of its hand-built prop. The script prints the total size at the end; the jam limit is 50 MB, so drop the largest prop if it gets heavy. Delete a `.glb` to go back to the hand-built version.
+| Quality | Frame time across the seven rooms |
+| --- | --- |
+| Low | 10 to 19 ms (53 to 100 fps) |
+| Medium | 18 to 29 ms (34 to 57 fps) |
+
+How: two full screen post passes on 8 bit buffers, a pixel budget per quality level so a big window costs the same as a small one, shadows refreshed every other frame, and fewer facets per person in the big houses.
+
+## OpenGame
+
+The OpenGame SDK starts before the game and never holds it up. Pause stops the show and its sound, mute silences it. Each finished show posts its takings to the `night_takings` board, and five achievements unlock in play (`public/opengame.json`).
 
 ## Publishing
 

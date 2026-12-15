@@ -1,0 +1,26 @@
+# Build log
+
+What worked at the end of each day, newest first.
+
+## Dec 15 2026
+
+- **Baked with fal and ElevenLabs.** 32 faces (8 people, 4 moods), two wallpapers, the wool cloth, five 3D props (photo by `flux/dev`, model by `trellis`) and 51 voiced lines. About 10 MB in all.
+- **Faces moved to the subtitles.** On a head a few pixels wide the fal portraits smeared; the painted faces read better there. Full size beside a whisper or a heckle, they show exactly who nearly caught you.
+- **Speed.** At 1080p on an Iris Xe laptop, low quality went from 33 to 53 ms a frame to 10 to 19 ms across all seven rooms: two 8 bit post passes, a pixel budget, shadows every other frame, fewer facets per person in the big houses.
+- **Hidden screens stopped catching clicks.** The title, programme, green room and result layers kept their buttons clickable while invisible, so a click during a trick could land on a hidden button.
+- **The party tells you it needs a gimmick.** Kids never leave a shiny hand for a talking face, so the ring switch and the silver ball pass can only land with a gimmick. Those beats now say so, and so does the booking card.
+- **Checked in Chromium.** A scripted player with real mouse and keys landed all three Palace tricks; a stepped probe landed each of the twelve tricks at least once with good timing.
+
+## Dec 14 2026
+
+- The gaze is painted on the table: lit where any eye lands, dark where the secret hand can work, a red glow when it is seen.
+- The lesson holds the house on your face until the coin is stolen.
+- Replay seats pick a clear view and clear heads out of the line of sight.
+- OpenGame SDK: pause, mute, the takings board, five achievements.
+- The murmur rises with the closest catch, and the person who nearly has you whispers it.
+
+## Dec 11 to 12 2026
+
+- Stage, gloved hands and the gaze simulation; the coin vanish; replays from any seat and clip saving.
+- Eleven more tricks, the career over seven rooms, the green room and five gimmicks, the Vegas camera feed.
+- Faces with moods, tailored outfits, a papered auditorium; the frame rate governor.

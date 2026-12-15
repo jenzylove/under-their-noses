@@ -71,7 +71,7 @@ export class Hud {
       <h1>Under Their Noses</h1>
       <div class="sub">Every eye in the house is a beam of light. Work in the dark between them.</div>
       ${onContinue ? '<button class="go click cont">Back to the green room</button><button class="again click">Start from the first night</button>' : '<button class="go click">Take the stage</button>'}
-      <div class="fine">Mouse · click · right-click · Space · hold A S D · Q E · best with sound</div>`;
+      <div class="fine">Mouse · click · right-click · Space · hold A S D · Q E · best with sound<span class="made">Faces, walls and props made with fal · Voices by ElevenLabs</span></div>`;
     this.title.classList.remove('hide');
     const hide = () => this.title.classList.add('hide');
     if (onContinue) {

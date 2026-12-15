@@ -117,7 +117,11 @@ function ring(linked = false) {
 function paper(torn = false) {
   const m = new THREE.Mesh(
     torn ? new THREE.PlaneGeometry(0.14, 0.1, 6, 4) : new THREE.PlaneGeometry(0.36, 0.26, 12, 8),
-    mat('paper', () => new THREE.MeshStandardMaterial({ map: newsprint(), roughness: 0.9, side: THREE.DoubleSide })),
+    mat('paper', () => {
+      // the player sees the back of the sheet, away from the house lights: newsprint lets the spot through, so give it a soft glow of its own print
+      const map = newsprint();
+      return new THREE.MeshStandardMaterial({ map, roughness: 0.9, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.28 });
+    }),
   );
   const pos = m.geometry.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 30) * 0.004 + Math.cos(pos.getY(i) * 24) * 0.003);
