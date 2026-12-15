@@ -110,7 +110,7 @@ export class Hud {
       return;
     }
     this.gimmicks.innerHTML = slots
-      .map((g) => `<div class="g ${g.id ? 'g-' + g.id : 'empty'}${g.used ? ' used' : ''}"><span class="k">${g.key}</span><span class="n">${g.id ? esc(g.name) : '—'}</span></div>`)
+      .map((g) => `<div class="g ${g.id ? 'g-' + g.id : 'empty'}${g.used ? ' used' : ''}"><span class="k">${g.key}</span><span class="n">${g.id ? esc(g.name) : 'Empty'}</span></div>`)
       .join('');
     this.gimmicks.classList.add('on');
   }
