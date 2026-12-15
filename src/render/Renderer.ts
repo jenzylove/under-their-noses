@@ -10,7 +10,6 @@ import {
   ToneMappingEffect,
   ToneMappingMode,
   BlendFunction,
-  ChromaticAberrationEffect,
 } from 'postprocessing';
 
 export type Quality = 'high' | 'medium' | 'low';
@@ -28,29 +27,33 @@ export class Renderer {
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.composer = new EffectComposer(this.renderer, { frameBufferType: THREE.HalfFloatType });
+    this.composer = new EffectComposer(this.renderer, { frameBufferType: THREE.UnsignedByteType });
     this.renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
     this.composer.addPass(this.renderPass);
     this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.62, luminanceSmoothing: 0.25, intensity: 1.35, radius: 0.72 });
     this.vignette = new VignetteEffect({ offset: 0.28, darkness: 0.78 });
     const noise = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: false });
     noise.blendMode.opacity.value = 0.11;
-    const ca = new ChromaticAberrationEffect({ offset: new THREE.Vector2(0.0006, 0.0004), radialModulation: true, modulationOffset: 0.4 });
     const tone = new ToneMappingEffect({ mode: ToneMappingMode.AGX });
     const smaa = new SMAAEffect();
-    this.composer.addPass(new EffectPass(undefined as unknown as THREE.Camera, this.bloom));
-    this.composer.addPass(new EffectPass(undefined as unknown as THREE.Camera, ca, tone, this.vignette));
+    // two full screen passes, 8 bit buffers: the post stack was half the frame at 1080p on a laptop GPU
+    this.composer.addPass(new EffectPass(undefined as unknown as THREE.Camera, this.bloom, tone, this.vignette));
     this.composer.addPass(new EffectPass(undefined as unknown as THREE.Camera, smaa, noise));
     this.setQuality(pickQuality());
   }
 
   setQuality(q: Quality) {
     this.quality = q;
-    const dpr = Math.min(window.devicePixelRatio || 1, q === 'high' ? 1.5 : q === 'medium' ? 1.0 : 0.75);
-    this.renderer.setPixelRatio(dpr);
+    this.renderer.setPixelRatio(this.ratioFor(q));
     this.renderer.shadowMap.enabled = q !== 'low';
     this.bloom.resolution.scale = q === 'low' ? 0.5 : 1;
     this.resize();
+  }
+  /** a pixel budget per quality, so a big window costs the same as a laptop one */
+  private ratioFor(q: Quality) {
+    const budget = q === 'high' ? 1.6e6 : q === 'medium' ? 1.1e6 : 0.7e6;
+    const px = Math.max(1, window.innerWidth * window.innerHeight);
+    return Math.min(window.devicePixelRatio || 1, q === 'high' ? 1.5 : 1, Math.sqrt(budget / px));
   }
   get q() {
     return this.quality;
@@ -59,6 +62,7 @@ export class Renderer {
   resize() {
     const w = window.innerWidth,
       h = window.innerHeight;
+    this.renderer.setPixelRatio(this.ratioFor(this.quality));
     this.renderer.setSize(w, h, false);
     this.composer.setSize(w, h, false);
   }
@@ -76,7 +80,11 @@ export class Renderer {
     r.shadowMap.autoUpdate = auto;
   }
 
+  private tick = 0;
   render(scene: THREE.Scene, camera: THREE.Camera, dt: number) {
+    // shadows move slowly on a stage: refresh them every other frame
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = this.tick++ % 2 === 0;
     this.renderPass.mainScene = scene;
     this.renderPass.mainCamera = camera;
     for (const p of this.composer.passes) p.mainCamera = camera;

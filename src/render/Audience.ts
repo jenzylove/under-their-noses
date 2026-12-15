@@ -56,9 +56,13 @@ function lift<T extends THREE.Material>(m: T, k: number): T {
 const HAIR_STYLES = ['short', 'long', 'afro', 'bun', 'hat', 'bald'] as const;
 type HairStyle = (typeof HAIR_STYLES)[number];
 
+// segment count for the crowd: a big house is mostly far away, so its people get fewer facets
+let DETAIL = 1;
+const d = (x: number) => Math.max(3, Math.round(x * DETAIL));
+
 function hairGeometry(style: HairStyle): THREE.BufferGeometry | null {
   const cap = () => {
-    const g = new THREE.SphereGeometry(0.108, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.55);
+    const g = new THREE.SphereGeometry(0.108, d(20), d(10), 0, Math.PI * 2, 0, Math.PI * 0.55);
     g.scale(0.93, 1.12, 1.03);
     g.translate(0, 0.006, -0.008);
     return g;
@@ -67,27 +71,27 @@ function hairGeometry(style: HairStyle): THREE.BufferGeometry | null {
     case 'short':
       return cap();
     case 'long': {
-      const back = new THREE.CylinderGeometry(0.098, 0.12, 0.27, 18, 1, true, Math.PI * 0.42, Math.PI * 1.16);
+      const back = new THREE.CylinderGeometry(0.098, 0.12, 0.27, d(18), 1, true, Math.PI * 0.42, Math.PI * 1.16);
       back.translate(0, -0.07, -0.012);
       return mergeGeometries([cap(), back])!;
     }
     case 'afro': {
-      const g = new THREE.SphereGeometry(0.14, 20, 14);
+      const g = new THREE.SphereGeometry(0.14, d(20), d(14));
       g.scale(1.02, 0.92, 1);
       g.translate(0, 0.05, -0.03);
       return g;
     }
     case 'bun': {
-      const bun = new THREE.SphereGeometry(0.045, 12, 10);
+      const bun = new THREE.SphereGeometry(0.045, d(12), d(10));
       bun.translate(0, 0.1, -0.085);
       return mergeGeometries([cap(), bun])!;
     }
     case 'hat': {
-      const crown = new THREE.CylinderGeometry(0.088, 0.1, 0.085, 20);
+      const crown = new THREE.CylinderGeometry(0.088, 0.1, 0.085, d(20));
       crown.translate(0, 0.115, -0.005);
-      const brim = new THREE.CylinderGeometry(0.165, 0.165, 0.01, 24);
+      const brim = new THREE.CylinderGeometry(0.165, 0.165, 0.01, d(24));
       brim.translate(0, 0.075, 0);
-      const band = new THREE.CylinderGeometry(0.101, 0.101, 0.02, 20);
+      const band = new THREE.CylinderGeometry(0.101, 0.101, 0.02, d(20));
       band.translate(0, 0.088, -0.005);
       return mergeGeometries([crown, brim, band])!;
     }
@@ -163,43 +167,44 @@ export class AudienceView {
 
   constructor(public sim: GazeSim, showSeats: boolean) {
     const n = sim.size;
+    DETAIL = n > 120 ? 0.6 : n > 80 ? 0.8 : 1;
     const R = rng(5);
     // faces: a head with a nose and ears
-    const skull = new THREE.SphereGeometry(0.105, 20, 16);
+    const skull = new THREE.SphereGeometry(0.105, d(20), d(16));
     skull.scale(0.9, 1.12, 1.0);
-    const nose = new THREE.SphereGeometry(0.02, 10, 8);
+    const nose = new THREE.SphereGeometry(0.02, d(10), d(8));
     nose.scale(0.75, 1.1, 1.05);
     nose.translate(0, -0.012, 0.1);
     const ears: THREE.BufferGeometry[] = [];
     for (const sx of [-1, 1]) {
-      const e = new THREE.SphereGeometry(0.022, 10, 8);
+      const e = new THREE.SphereGeometry(0.022, d(10), d(8));
       e.scale(0.45, 1.2, 0.8);
       e.translate(sx * 0.094, -0.005, 0.0);
       ears.push(e);
     }
     const head = mergeGeometries([skull, nose, ...ears])!;
     // shoulders, chest and upper arms; the forearms are their own pieces
-    const shoulders = new THREE.CapsuleGeometry(0.115, 0.25, 6, 16);
+    const shoulders = new THREE.CapsuleGeometry(0.115, 0.25, d(6), d(16));
     shoulders.rotateZ(Math.PI / 2);
     shoulders.scale(1, 1, 0.6);
     shoulders.translate(0, -0.27, 0);
-    const neck = new THREE.CylinderGeometry(0.045, 0.055, 0.14, 12);
+    const neck = new THREE.CylinderGeometry(0.045, 0.055, 0.14, d(12));
     neck.translate(0, -0.15, 0);
-    const chest = new THREE.CapsuleGeometry(0.17, 0.36, 6, 16);
+    const chest = new THREE.CapsuleGeometry(0.17, 0.36, d(6), d(16));
     chest.scale(1.05, 1, 0.6);
     chest.translate(0, -0.55, 0);
     const uppers: THREE.BufferGeometry[] = [];
     for (const sx of [-1, 1]) {
-      const u = new THREE.CapsuleGeometry(0.052, 0.22, 4, 10);
+      const u = new THREE.CapsuleGeometry(0.052, 0.22, d(4), d(10));
       u.rotateZ(sx * 0.12);
       u.translate(sx * 0.222, -0.46, 0.0);
       uppers.push(u);
     }
     const body = mergeGeometries([shoulders, neck, chest, ...uppers])!;
-    const fore = new THREE.CapsuleGeometry(0.044, 0.2, 4, 10);
+    const fore = new THREE.CapsuleGeometry(0.044, 0.2, d(4), d(10));
     fore.rotateX(Math.PI / 2);
     fore.translate(0, 0, 0.12);
-    const hand = new THREE.SphereGeometry(0.042, 12, 8);
+    const hand = new THREE.SphereGeometry(0.042, d(12), d(8));
     hand.scale(0.82, 0.5, 1.15);
     hand.translate(0, 0, 0.27);
     const v = new THREE.Shape();
@@ -312,8 +317,8 @@ export class AudienceView {
     for (const m of [this.heads, this.bodies, this.collars, this.forearms, this.hands]) m.instanceColor!.needsUpdate = true;
 
     // eyes: whites with a dark pupil that turns with the head
-    this.eyes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0125, 10, 8), new THREE.MeshStandardMaterial({ color: 0xece6da, roughness: 0.25, emissive: 0x2a2620 }), n * 2);
-    const pupil = new THREE.SphereGeometry(0.0068, 8, 6);
+    this.eyes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0125, d(10), d(8)), new THREE.MeshStandardMaterial({ color: 0xece6da, roughness: 0.25, emissive: 0x2a2620 }), n * 2);
+    const pupil = new THREE.SphereGeometry(0.0068, d(8), d(6));
     this.pupils = new THREE.InstancedMesh(pupil, new THREE.MeshBasicMaterial({ color: 0x120a06 }), n * 2);
     // reading glasses: the sceptics and the rival
     const lens: THREE.BufferGeometry[] = [];
