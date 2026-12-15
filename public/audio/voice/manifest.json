@@ -1,0 +1,308 @@
+[
+ {
+  "id": "magician_xyx7px",
+  "file": "magician_xyx7px.mp3",
+  "role": "magician",
+  "line": "Now, I need you to keep your eyes right here on me."
+ },
+ {
+  "id": "magician_x8jegk",
+  "file": "magician_x8jegk.mp3",
+  "role": "magician",
+  "line": "Has anyone here ever lost a coin? Down the back of a sofa?"
+ },
+ {
+  "id": "magician_1hoapd3",
+  "file": "magician_1hoapd3.mp3",
+  "role": "magician",
+  "line": "My grandmother taught me this. She cheated at cards."
+ },
+ {
+  "id": "magician_oyrrvj",
+  "file": "magician_oyrrvj.mp3",
+  "role": "magician",
+  "line": "Watch closely. Closer than that."
+ },
+ {
+  "id": "magician_1mwvmxk",
+  "file": "magician_1mwvmxk.mp3",
+  "role": "magician",
+  "line": "You, sir, you look like you trust nobody. Good."
+ },
+ {
+  "id": "magician_1x4ti5v",
+  "file": "magician_1x4ti5v.mp3",
+  "role": "magician",
+  "line": "I promise there's nothing up my sleeve. There's barely an arm."
+ },
+ {
+  "id": "magician_1lflfr1",
+  "file": "magician_1lflfr1.mp3",
+  "role": "magician",
+  "line": "Everyone comfortable? Wonderful. You will not be for long."
+ },
+ {
+  "id": "magician_16a7qqd",
+  "file": "magician_16a7qqd.mp3",
+  "role": "magician",
+  "line": "I'll go slowly, for the people in the back."
+ },
+ {
+  "id": "stage_15iyy2",
+  "file": "stage_15iyy2.mp3",
+  "role": "stage",
+  "line": "Full house tonight. Breathe."
+ },
+ {
+  "id": "stage_2cxrwh",
+  "file": "stage_2cxrwh.mp3",
+  "role": "stage",
+  "line": "You're on."
+ },
+ {
+  "id": "stage_1x6tsf2",
+  "file": "stage_1x6tsf2.mp3",
+  "role": "stage",
+  "line": "Velvet jacket, sixth row. He's a magician. He'll watch your other hand all night."
+ },
+ {
+  "id": "crowd_m38p62",
+  "file": "crowd_m38p62.mp3",
+  "role": "crowd",
+  "line": "Do one with cards!"
+ },
+ {
+  "id": "crowd_v0wxa0",
+  "file": "crowd_v0wxa0.mp3",
+  "role": "crowd",
+  "line": "I've seen this one!"
+ },
+ {
+  "id": "crowd_9pwchh",
+  "file": "crowd_9pwchh.mp3",
+  "role": "crowd",
+  "line": "Show us your sleeves!"
+ },
+ {
+  "id": "crowd_1r6m7hl",
+  "file": "crowd_1r6m7hl.mp3",
+  "role": "crowd",
+  "line": "Woooo!"
+ },
+ {
+  "id": "crowd_177wxvz",
+  "file": "crowd_177wxvz.mp3",
+  "role": "crowd",
+  "line": "Is it in your pocket?"
+ },
+ {
+  "id": "crowd_yn0m55",
+  "file": "crowd_yn0m55.mp3",
+  "role": "crowd",
+  "line": "My uncle does that!"
+ },
+ {
+  "id": "crowd_7mvba6",
+  "file": "crowd_7mvba6.mp3",
+  "role": "crowd",
+  "line": "Wait. Did his other hand just move?"
+ },
+ {
+  "id": "crowd_qz9eeu",
+  "file": "crowd_qz9eeu.mp3",
+  "role": "crowd",
+  "line": "Hang on, look at his left hand."
+ },
+ {
+  "id": "crowd_i7r267",
+  "file": "crowd_i7r267.mp3",
+  "role": "crowd",
+  "line": "Mum! His other hand!"
+ },
+ {
+  "id": "crowd_1t0eg83",
+  "file": "crowd_1t0eg83.mp3",
+  "role": "crowd",
+  "line": "It's in his other hand!"
+ },
+ {
+  "id": "crowd_qfhg9g",
+  "file": "crowd_qfhg9g.mp3",
+  "role": "crowd",
+  "line": "Watch the other hand."
+ },
+ {
+  "id": "crowd_s3vw3u",
+  "file": "crowd_s3vw3u.mp3",
+  "role": "crowd",
+  "line": "There. The left hand."
+ },
+ {
+  "id": "crowd_1q1kpmb",
+  "file": "crowd_1q1kpmb.mp3",
+  "role": "crowd",
+  "line": "Oi. The other one. The OTHER one."
+ },
+ {
+  "id": "crowd_1b0b0p3",
+  "file": "crowd_1b0b0p3.mp3",
+  "role": "crowd",
+  "line": "Hold on, I got the left hand on video."
+ },
+ {
+  "id": "crowd_1vujakn",
+  "file": "crowd_1vujakn.mp3",
+  "role": "crowd",
+  "line": "Sloppy. Very sloppy."
+ },
+ {
+  "id": "crowd_j37dhf",
+  "file": "crowd_j37dhf.mp3",
+  "role": "crowd",
+  "line": "Camera two, stay on the left hand."
+ },
+ {
+  "id": "heckler_17mfgdt",
+  "file": "heckler_17mfgdt.mp3",
+  "role": "heckler",
+  "line": "It's in his OTHER hand! I saw it!"
+ },
+ {
+  "id": "heckler_1ms2de8",
+  "file": "heckler_1ms2de8.mp3",
+  "role": "heckler",
+  "line": "Check his left hand! It never moved because it was hiding the coin!"
+ },
+ {
+  "id": "stage_1tvzl84",
+  "file": "stage_1tvzl84.mp3",
+  "role": "stage",
+  "line": "Front row, red tie. He does this every night."
+ },
+ {
+  "id": "heckler_xe5wyv",
+  "file": "heckler_xe5wyv.mp3",
+  "role": "heckler",
+  "line": "He put it in the wallet himself! Right there, when he waved!"
+ },
+ {
+  "id": "heckler_1pnyroo",
+  "file": "heckler_1pnyroo.mp3",
+  "role": "heckler",
+  "line": "He slipped it under the cup on the right! I watched him do it!"
+ },
+ {
+  "id": "heckler_zro0j3",
+  "file": "heckler_zro0j3.mp3",
+  "role": "heckler",
+  "line": "Play it back! I've got him pushing the card into the lemon!"
+ },
+ {
+  "id": "stage_20k3bq",
+  "file": "stage_20k3bq.mp3",
+  "role": "stage",
+  "line": "Purple beams are filming. Wait a beat after they look away."
+ },
+ {
+  "id": "heckler_16ltv1p",
+  "file": "heckler_16ltv1p.mp3",
+  "role": "heckler",
+  "line": "His other hand had it the whole time! Look under the table!"
+ },
+ {
+  "id": "heckler_1mx96k3",
+  "file": "heckler_1mx96k3.mp3",
+  "role": "heckler",
+  "line": "Those were already linked! He swapped them!"
+ },
+ {
+  "id": "stage_104exnl",
+  "file": "stage_104exnl.mp3",
+  "role": "stage",
+  "line": "The shelf is behind the table. Nobody out front can see it."
+ },
+ {
+  "id": "heckler_1c3a79i",
+  "file": "heckler_1c3a79i.mp3",
+  "role": "heckler",
+  "line": "It's a second paper! He swapped the pieces!"
+ },
+ {
+  "id": "heckler_14q8jva",
+  "file": "heckler_14q8jva.mp3",
+  "role": "heckler",
+  "line": "It came from his other hand! From behind the table!"
+ },
+ {
+  "id": "heckler_1ne6hsp",
+  "file": "heckler_1ne6hsp.mp3",
+  "role": "heckler",
+  "line": "There were two hankies! The red one went in his other hand!"
+ },
+ {
+  "id": "stage_4h4mfq",
+  "file": "stage_4h4mfq.mp3",
+  "role": "stage",
+  "line": "Small faces, sharp eyes. They watch hands, not faces."
+ },
+ {
+  "id": "heckler_15y31zf",
+  "file": "heckler_15y31zf.mp3",
+  "role": "heckler",
+  "line": "There's a thread! I saw his other hand pull it!"
+ },
+ {
+  "id": "heckler_8cj36m",
+  "file": "heckler_8cj36m.mp3",
+  "role": "heckler",
+  "line": "He put it in his mouth before the shot! I saw him!"
+ },
+ {
+  "id": "stage_87naeo",
+  "file": "stage_87naeo.mp3",
+  "role": "stage",
+  "line": "Two hundred people and the cameras. Do not talk before the load."
+ },
+ {
+  "id": "stage_quaj8h",
+  "file": "stage_quaj8h.mp3",
+  "role": "stage",
+  "line": "Sixty seats, a velvet stage, and a stage manager who believes in you."
+ },
+ {
+  "id": "stage_m1bs18",
+  "file": "stage_m1bs18.mp3",
+  "role": "stage",
+  "line": "Twenty people all around you. Someone can always see your back."
+ },
+ {
+  "id": "stage_1ima58s",
+  "file": "stage_1ima58s.mp3",
+  "role": "stage",
+  "line": "Thirty drinkers. Their eyes wander, which helps until it doesn't."
+ },
+ {
+  "id": "stage_1hsmnlq",
+  "file": "stage_1hsmnlq.mp3",
+  "role": "stage",
+  "line": "Kids watch anything bright, and they catch everything."
+ },
+ {
+  "id": "stage_dcekfe",
+  "file": "stage_dcekfe.mp3",
+  "role": "stage",
+  "line": "Eighty guests in a lounge that rolls a little with the sea."
+ },
+ {
+  "id": "stage_122wmlg",
+  "file": "stage_122wmlg.mp3",
+  "role": "stage",
+  "line": "A full house of 140, and a rival magician somewhere in row F."
+ },
+ {
+  "id": "stage_17cumin",
+  "file": "stage_17cumin.mp3",
+  "role": "stage",
+  "line": "Two hundred people and a camera crew whose lens never blinks."
+ }
+]

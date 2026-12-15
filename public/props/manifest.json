@@ -1,0 +1,22 @@
+[
+ {
+  "kind": "cup",
+  "file": "cup.glb"
+ },
+ {
+  "kind": "lemon",
+  "file": "lemon.glb"
+ },
+ {
+  "kind": "wand",
+  "file": "wand.glb"
+ },
+ {
+  "kind": "knife",
+  "file": "knife.glb"
+ },
+ {
+  "kind": "bullet",
+  "file": "bullet.glb"
+ }
+]
