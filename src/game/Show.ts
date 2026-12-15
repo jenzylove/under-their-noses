@@ -138,9 +138,8 @@ export class Show {
     let kidHint = false;
     p.onBeat = (b) => {
       if (b) {
-        const talky = b.keys?.includes('Space') || /your face|talk/i.test(b.prompt);
         const secret = b.keys?.some((k) => /^Hold [AS]$/.test(k));
-        const forKids = kids >= 0.4 && talky && secret;
+        const forKids = kids >= 0.4 && !!secret;
         const has = this.slots.some(Boolean);
         const prompt = forKids
           ? b.prompt.replace(/ ?(Do it while they look at your face\.|Talk first\.)/, '') + (has ? ' Kids ignore talk: fire a gimmick (Q or E) and move while they chase it.' : ' Kids ignore talk and never leave a shiny hand. This one needs a gimmick: the green room sells them.')
