@@ -5,7 +5,7 @@ import { CrowdType } from '../game/venues';
 import { rng, clamp } from '../util';
 import { optionalArtTexture, meanLinear } from './art';
 import { outfitAtlas, outfitMaterial, OUTFITS } from './Outfits';
-import { proceduralFaceAtlas, bakedFaceAtlas, faceMaterial, EXPR, LOOK_FEMININE, LOOK_OLD, LOOK_BEARD } from './Faces';
+import { proceduralFaceAtlas, faceMaterial, EXPR, LOOK_FEMININE, LOOK_OLD, LOOK_BEARD } from './Faces';
 
 export const TYPE_COLOR: Record<CrowdType, THREE.Color> = {
   casual: new THREE.Color(1.0, 0.84, 0.58),
@@ -107,7 +107,8 @@ export class AudienceView {
   hands: THREE.InstancedMesh;
   hair: { style: HairStyle; mesh: THREE.InstancedMesh }[] = [];
   private hairOf: Int8Array;
-  private look: Int8Array;
+  /** which of the 8 faces each person wears (a row of the face atlas) */
+  look: Int8Array;
   private expr: Float32Array;
   faceCell: THREE.InstancedBufferAttribute;
   outfitUniforms: ReturnType<typeof outfitMaterial>;
@@ -222,13 +223,8 @@ export class AudienceView {
     head.setAttribute('faceCell', this.faceCell);
     const faceMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.5, sheen: 0.4, sheenColor: new THREE.Color(0xffb090) });
     this.faceUniforms = faceMaterial(faceMat, proceduralFaceAtlas(), 0.07);
-    bakedFaceAtlas().then((t) => {
-      if (!t) return;
-      this.faceUniforms.uFace.value = t.tex;
-      this.faceUniforms.uFaceSkin.value.copy(t.skin);
-      this.faceUniforms.uFaceMode.value = 1;
-      this.paintedEyes = true;
-    });
+    // the fal portraits read as smudges on a head this small, so the heads keep the painted
+    // faces and the portraits are shown full size beside whoever whispers or heckles (Hud.sub)
     this.heads = new THREE.InstancedMesh(head, faceMat, n);
     // what they wear: a suit, a sweater, a dress... painted over the front of the body
     const outfitAttr = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);

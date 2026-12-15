@@ -59,7 +59,7 @@ export class Performance {
   /** someone nearly caught you this trick and said so */
   private whispered = false;
   private murmurAt = -1;
-  onWhisper: (line: string, pan: number) => void = () => {};
+  onWhisper: (line: string, pan: number, who: number) => void = () => {};
   heckler = -1;
   /** a secret move has been completed: set-up watching stops counting */
   secretDone = false;
@@ -444,7 +444,7 @@ export class Performance {
         if (p.caught || p.suspicion / CATCH_AT < 0.62) continue;
         const pool = WHISPERS[p.type] ?? WHISPERS.casual;
         this.whispered = true;
-        this.onWhisper(pool[(Math.random() * pool.length) | 0], p.eye.x / 6);
+        this.onWhisper(pool[(Math.random() * pool.length) | 0], p.eye.x / 6, i);
         break;
       }
     }

@@ -58,6 +58,10 @@ canvas#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: blo
 .sub-line.on { opacity: 1; }
 .sub-line b { color: var(--gold); font-weight: 500; margin-right: 8px; }
 .sub-line.heckle b { color: var(--red); }
+.sub-line.with-face { display: inline-flex; align-items: center; padding-left: 6px; }
+.sub-face { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; object-position: 50% 42%; margin-right: 12px; border: 2px solid var(--gold); flex: none; transform: scale(0.85); transition: transform 0.25s; }
+.sub-line.on .sub-face { transform: scale(1); }
+.sub-line.heckle .sub-face { border-color: var(--red); }
 
 /* ---------- secret fill ---------- */
 .secret { position: absolute; left: 3vw; bottom: 4.5vh; display: flex; align-items: center; gap: 12px; opacity: 0; transition: opacity 0.12s; }
