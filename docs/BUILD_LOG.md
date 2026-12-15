@@ -9,7 +9,8 @@ What worked at the end of each day, newest first.
 - **Speed.** At 1080p on an Iris Xe laptop, low quality went from 33 to 53 ms a frame to 10 to 19 ms across all seven rooms: two 8 bit post passes, a pixel budget, shadows every other frame, fewer facets per person in the big houses.
 - **Hidden screens stopped catching clicks.** The title, programme, green room and result layers kept their buttons clickable while invisible, so a click during a trick could land on a hidden button.
 - **The party tells you it needs a gimmick.** Kids never leave a shiny hand for a talking face, so the ring switch and the silver ball pass can only land with a gimmick. Those beats now say so, and so does the booking card.
-- **Checked in Chromium.** A scripted player with real mouse and keys landed all three Palace tricks; a stepped probe landed each of the twelve tricks at least once with good timing.
+- **Vegas cleaned up.** The film crew held glowing white slabs; they now carry dark cameras. The newspaper showed the player its unlit back as a black sheet; it now lets the spot through like real newsprint.
+- **Checked in Chromium.** A scripted player with real mouse and keys landed all three Palace tricks; a stepped probe landed each of the twelve tricks at least once with good timing. The production build played a full show with no errors, and every later room ran on an unlocked save.
 
 ## Dec 14 2026
 
