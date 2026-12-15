@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PropKind } from './Props';
 
 /**
- * Optional sculpted props, baked offline by scripts/bake-props.mjs (Meshy).
+ * Optional sculpted props, baked offline by scripts/bake-props.mjs (fal).
  * The game ships with hand-built props; when public/props/manifest.json lists
  * a model for a kind, that model is fitted over the hand-built one's size.
  * Only rigid props are swapped, so nothing that opens or tears changes.
@@ -24,6 +24,7 @@ export async function loadPropModels(base: string) {
         .map(async (e) => {
           try {
             const gltf = await loader.loadAsync(base + e.file);
+            finish(e.kind, gltf.scene);
             models.set(e.kind, gltf.scene);
           } catch {
             /* a bad file just keeps the hand-built prop */
@@ -35,7 +36,32 @@ export async function loadPropModels(base: string) {
   }
 }
 
+// the bake gives colour and shape but a flat finish; metals get their shine back here
+const FINISH: Partial<Record<PropKind, { metalness: number; roughness: number }>> = {
+  cup: { metalness: 1, roughness: 0.28 },
+  bullet: { metalness: 1, roughness: 0.3 },
+  knife: { metalness: 0.7, roughness: 0.3 },
+  wand: { metalness: 0, roughness: 0.3 },
+  lemon: { metalness: 0, roughness: 0.5 },
+};
+function finish(kind: PropKind, root: THREE.Object3D) {
+  const f = FINISH[kind];
+  if (!f) return;
+  root.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    if (!m || !('metalness' in m)) return;
+    m.metalness = f.metalness;
+    m.roughness = f.roughness;
+    m.metalnessMap = null;
+    m.roughnessMap = null;
+    m.needsUpdate = true;
+  });
+}
+
 const AX = ['x', 'y', 'z'] as const;
+// kinds baked standing up that the game shows upright: keep the model's up axis, and turn the cup mouth down
+const UPRIGHT: PropKind[] = ['cup', 'bullet'];
+const MOUTH_DOWN: PropKind[] = ['cup'];
 function longest(v: THREE.Vector3) {
   return v.x >= v.y && v.x >= v.z ? 0 : v.y >= v.z ? 1 : 2;
 }
@@ -52,7 +78,8 @@ export function fittedModel(kind: PropKind, built: THREE.Object3D): THREE.Object
   const have = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());
   const a = longest(have);
   const b = longest(wantSize);
-  if (a !== b) {
+  if (MOUTH_DOWN.includes(kind)) m.rotation.x = Math.PI;
+  else if (!UPRIGHT.includes(kind) && a !== b) {
     const from = new THREE.Vector3();
     from[AX[a]] = 1;
     const to = new THREE.Vector3();
