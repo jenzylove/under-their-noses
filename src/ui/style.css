@@ -13,6 +13,8 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 canvas#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: none; }
 #ui { position: fixed; inset: 0; pointer-events: none; color: var(--ink); font-family: var(--sans); user-select: none; }
 #ui .click { pointer-events: auto; }
+/* a hidden screen keeps its buttons in place: they must not catch clicks meant for the stage */
+.title.hide *, .intro:not(.on) *, .green:not(.on) *, .result:not(.on) * { pointer-events: none !important; }
 
 /* ---------- title ---------- */
 .title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2vh; background: radial-gradient(ellipse at 50% 40%, rgba(60, 8, 12, 0.35), rgba(0, 0, 0, 0.92) 70%); transition: opacity 1.4s ease; }

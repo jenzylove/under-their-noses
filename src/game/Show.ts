@@ -131,10 +131,27 @@ export class Show {
       const h = who === 'Heckler' && p.heckler >= 0 ? p.heckler : -1;
       this.hud.sub(who, line, d, h >= 0, h >= 0 ? this.w.sim.people[h].eye.x / 6 : 0, h >= 0 ? { look: this.w.audience.look[h], mood: 1 } : undefined);
     };
+    // kids never leave a shiny thing for a talking face: when they fill the house, a beat that
+    // leans on talk points the player at the gimmicks instead (a dove or a banger pulls them)
+    const people = this.w.sim.people;
+    const kids = people.filter((x) => x.type === 'kid').length / Math.max(1, people.length);
+    let kidHint = false;
     p.onBeat = (b) => {
       if (b) {
-        this.hud.setPrompt(b.prompt, b.keys, def.beats ? { i: p.beat, of: def.beats.length } : undefined);
+        const talky = b.keys?.includes('Space') || /your face|talk/i.test(b.prompt);
+        const secret = b.keys?.some((k) => /^Hold [AS]$/.test(k));
+        const forKids = kids >= 0.4 && talky && secret;
+        const has = this.slots.some(Boolean);
+        const prompt = forKids
+          ? b.prompt.replace(/ ?(Do it while they look at your face\.|Talk first\.)/, '') + (has ? ' Kids ignore talk: fire a gimmick (Q or E) and move while they chase it.' : ' Kids ignore talk and never leave a shiny hand. This one needs a gimmick: the green room sells them.')
+          : b.prompt;
+        const keys = forKids && has ? [...(b.keys ?? []).filter((k) => k !== 'Space'), 'Q / E'] : b.keys;
+        this.hud.setPrompt(prompt, keys, def.beats ? { i: p.beat, of: def.beats.length } : undefined);
         if (b.whisper) this.hud.sub('Stage manager', b.whisper, 2.2);
+        else if (forKids && !kidHint) {
+          kidHint = true;
+          this.hud.sub('Stage manager', has ? 'Kids. They watch the shiny thing, not you. Give them something brighter.' : 'Kids. They watch the shiny thing, not you. Next time bring a dove.', 3);
+        }
       } else this.hud.setPrompt(null);
     };
     p.onBeat(p.currentBeat, 0);
