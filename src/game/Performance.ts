@@ -257,6 +257,13 @@ export class Performance {
   /** a tap starts a secret move and it runs on its own; the same key again pulls the hand back */
   keyDown(k: SecretKey) {
     if (this.state !== 'setup') return;
+    // the first trick is a lesson: the hidden hand waits for its step, so an early press is a hint, not a heckle
+    const lesson = this.def.beats?.some((b) => b.holdFace);
+    const steal = this.def.beats?.findIndex((b) => b.holdFace) ?? -1;
+    if (lesson && !this.action && this.beat < steal) {
+      this.onToast(this.beat === steal - 1 ? 'Talk first. Press Space so every eye goes to your face.' : 'Not yet. Do this step first.');
+      return;
+    }
     if (this.action) {
       if (this.action.key === k && this.action.fill < 1) {
         this.action = null;
