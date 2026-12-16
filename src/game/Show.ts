@@ -47,6 +47,8 @@ export class Show {
   dropped = false;
   /** the first night: the first trick is taught step by step, with labels on the stage */
   teaching = false;
+  private risk = 0;
+  private riskAt = -1;
   private lastCard: Parameters<Hud['showResult']>[0] | null = null;
 
   constructor(public w: World, public hud: Hud, public venue: Venue) {}
@@ -354,7 +356,12 @@ export class Show {
       const into = w.held('secret') && p.def.loadInto && p.def.loadInto !== 'mouth' ? w.objects.get(p.def.loadInto) : null;
       const dest = into ? into.mesh.getWorldPosition(new THREE.Vector3()) : show;
       const path = [0, 0.33, 0.66, 1].map((k) => secret.clone().lerp(dest, k));
-      const risk = w.sim.wouldSee(path);
+      // a label does not need every frame: re-count eight times a second
+      if (this.t - this.riskAt > 0.12) {
+        this.riskAt = this.t;
+        this.risk = w.sim.wouldSee(path);
+      }
+      const risk = this.risk;
       const safe = risk === 0;
       const face = w.magician.facePos(new THREE.Vector3());
       const high = !safe && w.talking > 0 && show.distanceTo(face) < 0.55;
