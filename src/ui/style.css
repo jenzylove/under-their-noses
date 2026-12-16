@@ -350,3 +350,14 @@ body.replaying #ui .tags { opacity: 0; }
 .moment .sb { margin-top: 14px; font-size: clamp(14px, 1.2vw, 20px); letter-spacing: 0.22em; text-transform: uppercase; color: #f3d48a; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95); }
 .moment.bad .hd { color: #ffd9d2; text-shadow: 0 0 40px rgba(255, 60, 40, 0.8), 0 6px 30px rgba(0, 0, 0, 0.9); }
 .moment.bad .sb { color: #ff9a8a; }
+
+/* laptop screens: shorter than 800px, the cards shrink so the house stays in view */
+@media (max-height: 800px) {
+  .trick { transform-origin: top left; scale: 0.78; }
+  .house { transform-origin: top right; scale: 0.78; }
+  .prompt { padding: 8px 20px 10px; width: min(620px, 42vw); }
+  .prompt .text { font-size: clamp(16px, 1.3vw, 21px); line-height: 1.2; }
+  .prompt .step { margin-bottom: 2px; }
+  .prompt .keys { margin-top: 7px; }
+  .moment .hd { font-size: clamp(48px, 7vw, 104px); }
+}

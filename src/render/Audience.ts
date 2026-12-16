@@ -243,13 +243,7 @@ export class AudienceView {
     body.setAttribute('skinTone', skinAttr);
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78 });
     this.outfitUniforms = outfitMaterial(bodyMat, outfitAtlas(), 0.05);
-    // a baked cloth weave (public/art/set/fabric) gives every outfit a real texture when present
-    optionalArtTexture('art/set/fabric').then((t) => {
-      if (!t) return;
-      this.outfitUniforms.uFabric.value = t;
-      this.outfitUniforms.uFabricGain.value = 1 / meanLinear(t);
-      this.outfitUniforms.uUseFabric.value = 1;
-    });
+    // the baked wool weave tiled into a quilted look at this scale; plain cloth reads as suits
     this.bodies = new THREE.InstancedMesh(body, bodyMat, n);
     this.collars = new THREE.InstancedMesh(collarGeo, cloth, n);
     this.forearms = new THREE.InstancedMesh(fore, cloth, n * 2);
@@ -515,7 +509,7 @@ export class AudienceView {
           void main(){
             float r = length(vUv);
             if (r > 1.0 || vA < 0.01) discard;
-            float a = (exp(-r * r * 9.0) * 1.4 + exp(-r * r * 2.2) * 0.35) * vA;
+            float a = (exp(-r * r * 10.0) * 1.5 + exp(-r * r * 2.5) * 0.25) * vA;
             gl_FragColor = vec4(vCol * a, a);
           }`,
       }),
@@ -682,7 +676,7 @@ export class AudienceView {
       }
       this.fPos.setXYZ(i, eye.x, eye.y, eye.z);
       this.fCol.setXYZ(i, col.r, col.g, col.b);
-      this.fPar.setXY(i, 0.075 * hsc * (p.target === 'secret' || p.heat > 0.15 ? 1.4 : 1), off ? 0 : fa * this.beamMaster);
+      this.fPar.setXY(i, 0.05 * hsc * (p.target === 'secret' || p.heat > 0.15 ? 1.4 : 1), off ? 0 : fa * this.beamMaster);
     }
     for (const mm of [this.bodies, this.collars, this.forearms, this.hands, this.heads, this.eyes, this.pupils, this.glasses, this.phones, this.cams, ...this.hair.map((h) => h.mesh)]) mm.instanceMatrix.needsUpdate = true;
     for (const a of [this.bStart, this.bEnd, this.bColor, this.bParams, this.pPos, this.pCol, this.pPar, this.fPos, this.fCol, this.fPar]) a.needsUpdate = true;
