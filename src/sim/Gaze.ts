@@ -40,7 +40,7 @@ export interface Occluder {
   top: number;
 }
 
-export const CATCH_AT = 0.6;
+export const CATCH_AT = 0.85;
 export const CONE_HALF = 4 * DEG; // an 8 degree cone of attention
 
 export interface Person {
@@ -131,8 +131,10 @@ export class GazeSim {
   wouldSee(points: THREE.Vector3[]) {
     let n = 0;
     for (const p of this.people) {
-      const half = p.type === 'camera' || p.type === 'filmer' ? 6 * DEG : CONE_HALF;
-      const cap = (p.type === 'camera' ? 0.28 : p.type === 'filmer' ? 0.36 : SPOT_MAX) * (p.type === 'camera' ? 1 : this.dim);
+      // someone listening to you, eyes on your face, takes in a much tighter spot around it
+      const listen = p.target === 'face' && p.type !== 'camera' ? 0.5 : 1;
+      const half = (p.type === 'camera' || p.type === 'filmer' ? 6 * DEG : CONE_HALF) * listen;
+      const cap = (p.type === 'camera' ? 0.28 : p.type === 'filmer' ? 0.36 : SPOT_MAX) * (p.type === 'camera' ? 1 : this.dim) * listen;
       if (points.some((pt) => seesPoint(p.eye, p.dir, pt, half, cap))) n++;
     }
     return n;
@@ -308,9 +310,10 @@ export class GazeSim {
       // ---- the secret move ----
       let inCone = false;
       if (secret && this.secretLive) {
-        const half = p.type === 'camera' ? 6 * DEG : p.type === 'filmer' ? 6 * DEG : CONE_HALF;
+        const listen = p.target === 'face' && p.type !== 'camera' ? 0.5 : 1;
+        const half = (p.type === 'camera' ? 6 * DEG : p.type === 'filmer' ? 6 * DEG : CONE_HALF) * listen;
         // the cone widens with distance, but a far-off eye only resolves a spot so big
-        const cap = (p.type === 'camera' ? 0.28 : p.type === 'filmer' ? 0.36 : SPOT_MAX) * (p.type === 'camera' ? 1 : this.dim);
+        const cap = (p.type === 'camera' ? 0.28 : p.type === 'filmer' ? 0.36 : SPOT_MAX) * (p.type === 'camera' ? 1 : this.dim) * listen;
         inCone = seesPoint(p.eye, p.dir, secret, half, cap);
         if (!inCone && p.type === 'filmer' && p.history.length) {
           // the phone trails the eyes by about a second: it films where they were looking

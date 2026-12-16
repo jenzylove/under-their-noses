@@ -72,7 +72,8 @@ export class Career {
 
   canBook(id: string) {
     const i = CAREER.indexOf(id as (typeof CAREER)[number]);
-    return i >= 0 && i <= this.s.reach && this.s.cold !== id;
+    // a room goes cold after a dropped show, but never the only room you have
+    return i >= 0 && i <= this.s.reach && (this.s.cold !== id || this.s.reach === 0);
   }
 
   /** the room the booker suggests next */
@@ -90,7 +91,7 @@ export class Career {
     s.money += r.tips + (r.dropped ? 0 : r.fee);
     const i = CAREER.indexOf(venueId as (typeof CAREER)[number]);
     let movedUp = false;
-    if (r.dropped) s.cold = venueId;
+    if (r.dropped) s.cold = s.reach > 0 ? venueId : null;
     else {
       if (s.cold && s.cold !== venueId) s.cold = null;
       if (i === s.reach && i < CAREER.length - 1) {

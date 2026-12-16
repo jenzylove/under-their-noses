@@ -124,7 +124,7 @@ export class Show {
     this.hud.hideResult();
     document.body.style.cursor = 'none';
     // a warm crowd starts a little more attentive
-    this.w.sim.watchfulness = 1 + this.fails * 0.25;
+    this.w.sim.watchfulness = 1 + Math.min(this.fails, 3) * 0.1;
     const p = new Performance(this.w, def);
     p.onToast = (m, k) => this.hud.toast(m, k === 'warn' ? 'warn' : k ?? '');
     p.onMoment = (hd, sb, k, d) => this.hud.bigMoment(hd, sb, k, d);
@@ -239,7 +239,7 @@ export class Show {
       p.update(dt);
       if (p.state === 'setup') this.houseNoise(dt);
       const caughtN = w.sim.caughtThisTrick;
-      this.hud.updateHouse(p.watchingShow() / w.sim.size, p.setupShare(), w.sim.setupActive, caughtN, 1 - p.patterCool / 6);
+      this.hud.updateHouse(p.watchingShow() / w.sim.size, p.setupShare(), w.sim.setupActive, caughtN, 1 - p.patterCool / 4);
       if (p.state === 'done' && p.result) {
         this.state = 'result';
         this.hud.setSecret(null, 0);
@@ -289,9 +289,11 @@ export class Show {
             : 'Three people caught the move. One of them explained it to everyone.'
           : r.reason === 'fumble'
             ? def.fumble
-            : r.amazed === 0
-              ? 'Nobody was watching both the set-up and the reveal. Flash the coin (click) so they see it, and open your hand where they are looking.'
-              : 'Too few of them saw both the set-up and the reveal. You need six in ten.';
+            : (r.setupN ?? 0) < r.size * 0.6
+              ? `Only ${r.setupN ?? 0} of ${r.size} saw the set-up. Flash it (click) and hold it up until the gold bar fills before the secret move.`
+              : (r.revealN ?? 0) < r.size * 0.6
+                ? `${r.setupN} saw the set-up, but only ${r.revealN} saw the reveal. Reveal where they are looking: flash first, then reveal.`
+                : 'Too few of them saw both the set-up and the reveal. You need six in ten.';
     const buttons: { label: string; primary?: boolean; on: () => void }[] = [];
     if (!r.landed && tutorial) {
       buttons.push({ label: 'Try again', primary: true, on: () => this.retry(true) });

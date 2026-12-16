@@ -32,6 +32,9 @@ export type PerfResult = {
   share: number;
   caught: number;
   reason: 'landed' | 'flat' | 'fumble' | 'heckled';
+  /** how many saw the set-up, and how many saw the reveal (only counted when judged) */
+  setupN?: number;
+  revealN?: number;
   pay: number;
 };
 
@@ -69,7 +72,7 @@ export class Performance {
   hooked = false;
   threadBroken = false;
   tears = 0;
-  private revealDur = 0.6;
+  private revealDur = 0.9;
   private lastShow = new THREE.Vector3();
   private thumpT = 0;
   private faceHoldT = 0;
@@ -245,10 +248,11 @@ export class Performance {
       return;
     }
     const w = this.w;
-    w.talking = 1.5;
+    // a line of patter holds the room for a couple of seconds: long enough to do one move in
+    w.talking = 2.6;
     w.talkPower = this.patterPower;
-    this.patterPower *= 0.5;
-    this.patterCool = 6;
+    this.patterPower *= 0.75;
+    this.patterCool = 4;
     this.talks++;
     this.onSub('You', PATTER[(Math.random() * PATTER.length) | 0], 1.6);
     this.log.push({ t: this.t, ev: 'patter' });
@@ -375,6 +379,8 @@ export class Performance {
     }
     this.t += dt;
     this.patterCool = Math.max(0, this.patterCool - dt);
+    // the room warms back up to your voice between lines
+    this.patterPower = Math.min(1, this.patterPower + dt * 0.06);
     // the first take is taught, not tested: the house waits on your face until it is done
     // and keeps holding a moment after, while the hand carries the coin home
     if (this.currentBeat?.holdFace && this.talks > 0) this.faceHoldT = 1.2;
@@ -552,6 +558,9 @@ export class Performance {
     this.revealTarget = target;
     this.revealT = 0;
     this.revealSeen.fill(0);
+    // the reveal is the moment: talk stops and every eye goes where the magic is
+    this.faceHoldT = 0;
+    this.w.talking = 0;
     // the room holds its breath: near stillness, then the gasp
     this.hitstop = 0.3;
     this.w.pushTarget = 1;
@@ -574,10 +583,14 @@ export class Performance {
     const people = w.sim.people;
     const valid = this.def.success(w, this);
     let amazed = 0;
+    let setupN = 0;
+    let revealN = 0;
     for (let i = 0; i < people.length; i++) {
       const p = people[i];
       const sawSetup = p.setupT >= 0.35;
       const sawReveal = this.revealSeen[i] >= 0.2;
+      if (sawSetup) setupN++;
+      if (sawReveal) revealN++;
       p.amazed = valid && sawSetup && sawReveal && !p.caught && p.suspicion < 0.35 && p.type !== 'camera';
       if (p.amazed) amazed++;
     }
@@ -604,6 +617,8 @@ export class Performance {
       caught: w.sim.caughtThisTrick,
       reason,
       pay: landed ? Math.round(this.def.pay * (0.6 + share)) : 0,
+      setupN,
+      revealN,
     };
     this.log.push({ t: this.t, ev: 'judge', data: this.result });
   }
