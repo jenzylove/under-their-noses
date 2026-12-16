@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 /**
  * The sculpted audience, baked offline (scripts/bake-people.mjs with fal, then
@@ -46,7 +47,6 @@ export async function loadPeople(base: string) {
     const res = await fetch(base + 'manifest.json');
     if (!res.ok) return;
     const list: { id: string; file: string; eye: number }[] = await res.json();
-    const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
     const loader = new GLTFLoader();
     const out: PersonModel[] = [];
     await Promise.all(

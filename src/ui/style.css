@@ -445,3 +445,9 @@ body.opening canvas#gl { cursor: default; }
 .house .patter .ring { background: radial-gradient(closest-side, #14100d 62%, transparent 64%), conic-gradient(var(--gold) calc(var(--p) * 1%), rgba(245, 236, 220, 0.15) 0); }
 .house .pip.on svg { stroke: #ff6a55; fill: rgba(255, 90, 70, 0.25); filter: drop-shadow(0 0 6px rgba(255, 80, 60, 0.8)); }
 .house .pip.on svg circle { fill: #ff6a55; }
+
+.cover { position: fixed; inset: 0; background: #000; z-index: 50; pointer-events: none; transition: opacity 0.9s ease; }
+.cover.off { opacity: 0; }
+.cover { display: grid; place-items: center; }
+.cover span { font-family: var(--serif); font-style: italic; font-size: clamp(20px, 2vw, 30px); color: rgba(245, 236, 220, 0.7); animation: op-pulse 1.8s ease-in-out infinite; }
+.op-fine { text-shadow: 0 1px 10px #000, 0 0 2px #000; color: rgba(243, 234, 219, 0.72); }

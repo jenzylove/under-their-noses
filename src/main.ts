@@ -40,7 +40,13 @@ platform.start(
 let w = new World(venue);
 const hud = new Hud(document.getElementById('ui')!);
 loadPropModels('props/');
-loadPeople('people/');
+// a curtain of black until the sculpted house is in, so the old crowd never pops
+const cover = document.createElement('div');
+cover.className = 'cover';
+cover.innerHTML = '<span>The house is filling up</span>';
+document.body.appendChild(cover);
+const lift = () => cover.classList.add('off');
+Promise.race([loadPeople('people/'), new Promise((r) => setTimeout(r, 9000))]).then(() => setTimeout(lift, 250));
 // baked voices (scripts/bake-audio.mjs) play under their subtitles, if they exist
 hud.voiceHook = (who, line, pan) => {
   const role = voiceRole(who);
