@@ -340,6 +340,7 @@ function step(raw: number) {
   else aim();
   show.update(raw);
   w.sim.update(dt, w.buildTargets(), simT);
+  show.syncSecret();
   w.update(dt);
   if (show.perf) show.recorder.capture(w, show.perf, raw);
   sfx.update(raw);
@@ -372,7 +373,7 @@ function govern(dt: number) {
 }
 function frame(now: number) {
   const dtRaw = (now - last) / 1000;
-  const raw = Math.min(0.05, dtRaw);
+  const raw = Math.min(0.075, dtRaw); // below ~13 fps the show slows rather than jumps
   last = now;
   gov.settle -= raw;
   govern(dtRaw);

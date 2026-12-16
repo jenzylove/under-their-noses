@@ -238,7 +238,6 @@ export class Show {
       if (p.state === 'setup') this.houseNoise(dt);
       const caughtN = w.sim.caughtThisTrick;
       this.hud.updateHouse(p.watchingShow() / w.sim.size, p.setupShare(), w.sim.setupActive, caughtN, 1 - p.patterCool / 6);
-      this.hud.setSecret(p.action?.key ?? null, p.action?.fill ?? 0, w.sim.seeing);
       if (p.state === 'done' && p.result) {
         this.state = 'result';
         this.hud.setSecret(null, 0);
@@ -327,6 +326,13 @@ export class Show {
   }
 
   /** labels on the stage: on the first trick they name everything; later only the secret hand's danger */
+  /** the secret hand dial, read after the house has looked, so it agrees with the label */
+  syncSecret() {
+    const p = this.perf;
+    if (this.state !== 'trick' || !p || p.state === 'done') return;
+    this.hud.setSecret(p.action?.key ?? null, p.action?.fill ?? 0, this.w.sim.seeing);
+  }
+
   guide(): Tag[] {
     const p = this.perf;
     const w = this.w;

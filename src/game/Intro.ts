@@ -325,8 +325,11 @@ export class Intro {
           ${last ? '' : '<button class="op-link click skipall">Skip to the show</button>'}
         </div>
       </div></div>`;
+    const shownAt = performance.now();
     this.panel.querySelector('.next')?.addEventListener('click', (e) => {
       e.stopPropagation();
+      // a click meant for the card that just moved on by itself must not skip this one
+      if (performance.now() - shownAt < 700) return;
       this.nextStep();
     });
     this.panel.querySelector('.skipall')?.addEventListener('click', (e) => {
@@ -347,8 +350,9 @@ export class Intro {
     const t = this.panel.querySelector('.op-try');
     t?.classList.add('ok');
     if (t) t.lastChild!.textContent = ' Nice. That is it.';
+    const at = this.step;
     setTimeout(() => {
-      if (this.phase === 'brief' && this.stepDone && STEPS[this.step].key !== 'win') this.nextStep();
+      if (this.phase === 'brief' && this.step === at && this.stepDone && STEPS[this.step].key !== 'win') this.nextStep();
     }, 1500);
   }
 
