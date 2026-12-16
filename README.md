@@ -13,7 +13,7 @@ npm run build      # static files in dist/, index.html at the root
 npm run preview    # serve dist/
 ```
 
-The build is plain static files, about 12 MB, needs no network and carries no keys.
+The build is plain static files, about 22 MB, needs no network and carries no keys.
 
 ### The opening
 
@@ -52,12 +52,15 @@ Every baked file is made once, offline, by a script in `scripts/`, and ships as 
 
 | What | Made with | Where you see it |
 | --- | --- | --- |
-| 8 faces in 4 moods (calm, smile, gasp, frown) | fal: `fal-ai/flux/dev` for each calm face, `fal-ai/flux-pro/kontext` to edit the same face into each mood | Beside every whisper and heckle: the person who nearly caught you frowns, the heckler grins |
+| 14 sculpted audience members, from a schoolboy to a dowager | fal: `fal-ai/flux/dev` paints each person, `fal-ai/hunyuan3d-v3/image-to-3d` turns the painting into a textured 3D model. Blender (`scripts/blender/prep.py`) welds the seams, splits head from body, cuts the hips and makes a near and a far copy of each | Every seat in every room. Each person's head turns to follow what they watch |
+| A portrait of each of the 14 | Blender (`scripts/blender/portrait.py`) renders a head and shoulders shot of the same model under stage light | Beside every subtitle: the face of whoever is talking |
+| House sounds: applause warm and big, gasps, laughter, a groan, the murmur, the hush, a whoosh and a coin | ElevenLabs sound generation (`scripts/bake-sfx.mjs`) | The room reacting to every move |
+| 72 spoken lines | ElevenLabs `eleven_multilingual_v2`, eleven voices, each matched to who is speaking (a child, a woman, an old man, the sceptic, the rival, the crew) | The stage manager, the magician's patter, the dares in the opening, heckles and the whispers from people who nearly saw it |
 | Theatre and cruise wallpaper | fal: `fal-ai/flux/dev` | The walls of the Palace, the Grand and the Starfall Room, the cruise lounge |
 | Cup, lemon, wand, knife and bullet | fal: `fal-ai/flux/dev` draws a studio photo, `fal-ai/trellis` turns it into a textured 3D model | On the table in every trick that uses them |
-| 51 spoken lines | ElevenLabs `eleven_multilingual_v2`, four voices | The stage manager, the magician's patter, hecklers, drunks and the whispers from people who nearly saw it |
+| 8 drawn faces in 4 moods | fal: `fal-ai/flux/dev` and `fal-ai/flux-pro/kontext` | A fallback for the subtitles if the portraits are missing |
 
-Baked files come to about 10 MB in all (props 6.4 MB, voices 2.3 MB, art 1.2 MB).
+Baked files come to about 21 MB in all (people 9 MB, props 6.4 MB, sound and voices 4.1 MB, art 1.1 MB).
 
 To bake again, put `FAL_KEY` and `ELEVENLABS_API_KEY` in a `.env` at the repo root (git ignored), then:
 
@@ -65,6 +68,8 @@ To bake again, put `FAL_KEY` and `ELEVENLABS_API_KEY` in a `.env` at the repo ro
 npm run bake:art -- --list     # every prompt; --only=faces|wallpaper|fabric, --force
 npm run bake:props -- --list   # the prop prompts; --only=cup,lemon, --force
 npm run bake:audio -- --list   # every line
+npm run bake:sfx               # the house sounds
+npm run bake:people            # the 14 people (then scripts/blender/prep.py on each)
 ```
 
 The prop script keeps each source photo in `scripts/.props-src/` (git ignored) so a bad one can be checked by eye. The game fits each model to its hand-built prop, turns the cup mouth down and gives the metal props their shine back.
