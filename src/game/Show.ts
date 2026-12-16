@@ -372,8 +372,8 @@ export class Show {
     }
     if (!first) return out;
     const b = p.beat;
-    if (b <= 1) out.push({ id: 'show', text: 'Your show hand', sub: 'Move it · they watch it', pos: show, side: 'right' });
-    if (b <= 3) out.push({ id: 'secret', text: 'Your secret hand', sub: 'A, S, D · keep it out of the lines', pos: secret, side: 'left' });
+    if (b <= 1) out.push({ id: 'show', text: 'Your show hand', sub: 'Move it and they watch it', pos: show, side: 'right' });
+    if (b <= 3) out.push({ id: 'secret', text: 'Your secret hand', sub: 'Press A, S or D. Keep it out of the lines', pos: secret, side: 'left' });
     if (b === 1 || b === 3) {
       const coin = w.objects.get('coin');
       if (coin) out.push({ id: 'coin', text: 'The coin', sub: b === 1 ? 'Click: make them all see it' : 'Your secret hand takes it', pos: coin.mesh.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.03, 0)), side: 'up' });
