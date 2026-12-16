@@ -45,7 +45,9 @@ export class Renderer {
   setQuality(q: Quality) {
     this.quality = q;
     this.renderer.setPixelRatio(this.ratioFor(q));
-    this.renderer.shadowMap.enabled = q !== 'low';
+    // shadows stay on at every quality: switching them off rebuilds every shader, and the crowd's
+    // custom shaders did not survive that mid-show. Low quality refreshes them rarely instead.
+    this.renderer.shadowMap.enabled = true;
     this.bloom.resolution.scale = q === 'low' ? 0.5 : 1;
     this.resize();
   }
@@ -84,7 +86,7 @@ export class Renderer {
   render(scene: THREE.Scene, camera: THREE.Camera, dt: number) {
     // shadows move slowly on a stage: refresh them every other frame
     this.renderer.shadowMap.autoUpdate = false;
-    this.renderer.shadowMap.needsUpdate = this.tick++ % 2 === 0;
+    this.renderer.shadowMap.needsUpdate = this.tick++ % (this.quality === 'low' ? 20 : 2) === 0;
     this.renderPass.mainScene = scene;
     this.renderPass.mainCamera = camera;
     for (const p of this.composer.passes) p.mainCamera = camera;

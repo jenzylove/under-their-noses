@@ -524,6 +524,9 @@ export class AudienceView {
     this.beams.add(this.pools);
 
     this.group.add(this.bodies, this.forearms, this.hands, this.heads, ...this.hair.map((h) => h.mesh), this.eyes, this.pupils, this.glasses, this.phones, this.cams, this.beams);
+    // instanced bounds are measured once, from wherever the people stand on the first frame;
+    // if that frame comes before anyone is seated the whole crowd is culled. The house is always in view.
+    for (const m of [this.bodies, this.collars, this.forearms, this.hands, this.heads, this.eyes, this.pupils, this.glasses, this.phones, this.cams, ...this.hair.map((h) => h.mesh)]) m.frustumCulled = false;
   }
 
   update(dt: number) {

@@ -335,13 +335,6 @@ function govern(dt: number) {
     const next = r.q === 'high' ? 'medium' : 'low';
     r.setQuality(next);
     fit();
-    // shadows off means new shaders: rebuild them once now
-    if (next === 'low')
-      w.scene.traverse((o) => {
-        const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-        if (Array.isArray(m)) m.forEach((x) => (x.needsUpdate = true));
-        else if (m) m.needsUpdate = true;
-      });
     gov.settle = 2;
   }
 }
