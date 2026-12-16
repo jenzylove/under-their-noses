@@ -154,12 +154,42 @@ function wand() {
   return g;
 }
 
+/** A silk square pinched at the middle: soft pleats, a billow that breathes, a sheen that rolls over the folds. */
 function silk(color = 0xb0102a) {
-  const geo = new THREE.PlaneGeometry(0.22, 0.22, 10, 10);
+  const geo = new THREE.PlaneGeometry(0.26, 0.26, 24, 24);
   const p = geo.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 40 + p.getY(i) * 20) * 0.01);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const y = p.getY(i);
+    const r = Math.hypot(x, y);
+    const a = Math.atan2(y, x);
+    // gathered towards the pinch, so the cloth falls into radial pleats
+    const pull = 1 - 0.35 * Math.exp(-r * 18);
+    p.setX(i, x * pull);
+    p.setY(i, y * pull);
+    p.setZ(i, Math.sin(a * 7 + r * 9) * 0.028 * Math.min(1, r * 8) - r * r * 0.9);
+  }
   geo.computeVertexNormals();
-  return new THREE.Mesh(geo, mat('silk' + color, () => new THREE.MeshPhysicalMaterial({ color, roughness: 0.35, sheen: 1, sheenColor: new THREE.Color(0xff6080), side: THREE.DoubleSide })));
+  const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.28, sheen: 1, sheenRoughness: 0.3, sheenColor: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.55), clearcoat: 0.3, clearcoatRoughness: 0.4, side: THREE.DoubleSide });
+  const time = { value: 0 };
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uSilkT = time;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uSilkT;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        float rr = length(position.xy);
+        transformed.z += sin(uSilkT * 5.0 + rr * 40.0 + position.x * 25.0) * 0.012 * rr * 6.0;
+        transformed.xy *= 1.0 + sin(uSilkT * 3.1 + rr * 30.0) * 0.03 * rr * 6.0;`,
+      );
+  };
+  m.customProgramCacheKey = () => 'silk';
+  const mesh = new THREE.Mesh(geo, m);
+  mesh.onBeforeRender = () => {
+    time.value = performance.now() / 1000;
+  };
+  return mesh;
 }
 
 function bullet() {

@@ -63,6 +63,8 @@ export class Performance {
   heckler = -1;
   /** a secret move has been completed: set-up watching stops counting */
   secretDone = false;
+  /** the secret hand has been sent out at least once this trick: nobody can catch a hand that never left home */
+  secretTouched = false;
   /** levitation: the thread is on, and whether it broke */
   hooked = false;
   threadBroken = false;
@@ -419,7 +421,8 @@ export class Performance {
     }
 
     // the lesson steal is taught, not tested: while the house is held on your face nobody can spot it
-    w.sim.secretLive = this.state === 'setup' && !(this.faceHoldT > 0 && (this.currentBeat?.holdFace || !!this.def.beats?.some((b) => b.holdFace)));
+    if (this.action) this.secretTouched = true;
+    w.sim.secretLive = this.secretTouched && this.state === 'setup' && !(this.faceHoldT > 0 && (this.currentBeat?.holdFace || !!this.def.beats?.some((b) => b.holdFace)));
     // ---- what counts as the set-up ----
     w.sim.setupActive = this.state === 'setup' && !this.secretDone;
     w.sim.setupIds.clear();

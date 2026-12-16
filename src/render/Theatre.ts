@@ -124,7 +124,8 @@ export class Theatre {
     this.spotTarget.position.set(0, 1.15, 0.0);
 
     // top spot: from upstage-high, rakes across the backs of the hands and the table
-    this.topSpot = new THREE.SpotLight(venue.key, 170, 14, 0.42, 0.55, 1.6);
+    // a living room has kids right under the lamp: a softer key so their faces keep detail
+    this.topSpot = new THREE.SpotLight(venue.key, venue.id === 'party' ? 105 : 170, 14, 0.42, 0.55, 1.6);
     this.topSpot.position.set(0.6, 6.2, 1.8);
     this.topSpot.target = this.spotTarget;
     this.topSpot.castShadow = true;

@@ -573,6 +573,7 @@ export class AudienceView {
     const kids = models.map((m, k) => (KIDS.has(m.id) ? k : -1)).filter((k) => k >= 0);
     const grown = models.map((m, k) => (KIDS.has(m.id) ? -1 : k)).filter((k) => k >= 0);
     let standing = 0;
+    const used = models.map(() => 0);
     for (let i = 0; i < n; i++) {
       const person = this.sim.people[i];
       // neighbours differ: a scrambled pick per seat
@@ -582,7 +583,22 @@ export class AudienceView {
       const men = grown.filter((k) => !CAST[models[k].id]?.woman);
       const byType = person.type === 'sceptic' ? named(['sceptic']) : person.type === 'rival' ? named(['linen']) : person.type === 'filmer' ? women : person.type === 'camera' ? men : [];
       const pool = byType.length ? byType : person.type === 'kid' && kids.length ? kids : grown.length ? grown : kids;
-      const v = pool[((i * 2654435761) >>> 0) % pool.length];
+      // nobody sits next to their twin: the face whose nearest copy is furthest away, then the least used
+      const h0 = person.seat.head;
+      const gap = new Map<number, number>(pool.map((k) => [k, 1e9]));
+      for (let j = 0; j < i; j++) {
+        const k = this.pVar[j];
+        if (!gap.has(k)) continue;
+        const hj = this.sim.people[j].seat.head;
+        gap.set(k, Math.min(gap.get(k)!, Math.hypot(hj.x - h0.x, hj.y - h0.y, hj.z - h0.z)));
+      }
+      let v = pool[((i * 2654435761) >>> 0) % pool.length];
+      for (const k of pool) {
+        const dk = Math.min(gap.get(k)!, 4);
+        const dv = Math.min(gap.get(v)!, 4);
+        if (dk > dv + 0.01 || (Math.abs(dk - dv) <= 0.01 && used[k] < used[v])) v = k;
+      }
+      used[v]++;
       this.pVar[i] = v;
       // past the first rows nobody sees the fine detail
       const h = person.seat.head;

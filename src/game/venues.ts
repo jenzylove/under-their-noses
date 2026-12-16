@@ -134,7 +134,7 @@ export function makeVenues(): Venue[] {
     blurb: 'Kids watch anything bright, and they catch everything. Talk won\'t move them: bring a gimmick.',
     kind: 'party',
     pay: 80,
-    key: 0xfff0d8,
+    key: 0xffe2c0,
     fill: 0x305070,
     haze: 0.05,
     curtain: false,
