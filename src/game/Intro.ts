@@ -157,7 +157,7 @@ export class Intro {
       <div class="op-gate">
         <div class="op-kicker">Tonight, at the Palace</div>
         <button class="op-btn click">Enter the theatre</button>
-        <div class="op-fine">Best with sound</div>
+        <div class="op-fine">Turn your sound on: the crowd talks back</div>
       </div>`;
     this.panel.querySelector('button')!.addEventListener('click', (e) => {
       e.stopPropagation();
