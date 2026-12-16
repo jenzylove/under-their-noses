@@ -8,6 +8,9 @@ src, out = argv[0], argv[1]
 NECK_F, EYE_F = float(argv[2]), float(argv[3])
 CUT_F = float(argv[4]) if len(argv) > 4 else 0.0
 BODY_TRIS, HEAD_TRIS, TEX = 5000, 6000, 1024
+# far rows: a lighter copy that shares the near copy's texture
+if len(argv) > 6: BODY_TRIS, HEAD_TRIS = int(argv[5]), int(argv[6])
+NO_TEX = len(argv) > 7 and argv[7] == 'notex'
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=src)
 o = [x for x in bpy.context.scene.objects if x.type == 'MESH'][0]
@@ -70,6 +73,6 @@ for img in bpy.data.images:
     if img.size[0] > TEX:
         img.scale(TEX, TEX)
 bpy.ops.object.select_all(action='SELECT')
-bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', use_selection=True, export_image_format='WEBP', export_image_quality=82, export_apply=True)
+bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', use_selection=True, export_image_format='WEBP', export_image_quality=82, export_apply=True, export_materials='NONE' if NO_TEX else 'EXPORT')
 import os
 print('SIZE', os.path.getsize(out))

@@ -534,38 +534,67 @@ export class AudienceView {
     for (const m of [this.bodies, this.collars, this.forearms, this.hands, this.heads, this.eyes, this.pupils, this.glasses, this.phones, this.cams, ...this.hair.map((h) => h.mesh)]) m.frustumCulled = false;
   }
 
-  /** the sculpted crowd, one instanced batch per person model, once the files are in */
-  private pv: { model: PersonModel; body: THREE.InstancedMesh; head: THREE.InstancedMesh }[] | null = null;
+  /** the sculpted crowd, one instanced batch per person model and distance, once the files are in */
+  private pv: { model: PersonModel; body: THREE.InstancedMesh; head: THREE.InstancedMesh; loBody: THREE.InstancedMesh; loHead: THREE.InstancedMesh; kid: boolean }[] | null = null;
   private pVar: Int32Array = new Int32Array(0);
   private pSlot: Int32Array = new Int32Array(0);
+  private pLo: Uint8Array = new Uint8Array(0);
+  /** legs for the ones on their feet */
+  private legs: THREE.InstancedMesh | null = null;
   private buildPeople(models: PersonModel[]) {
     const KIDS = new Set(['boy', 'girl', 'redhead']);
     const n = this.sim.size;
     this.pVar = new Int32Array(n);
     this.pSlot = new Int32Array(n);
-    const counts = models.map(() => 0);
+    this.pLo = new Uint8Array(n);
+    const near = models.map(() => 0);
+    const far = models.map(() => 0);
     // children sit in the kids' seats, grown ups everywhere else
     const kids = models.map((m, k) => (KIDS.has(m.id) ? k : -1)).filter((k) => k >= 0);
     const grown = models.map((m, k) => (KIDS.has(m.id) ? -1 : k)).filter((k) => k >= 0);
+    let standing = 0;
     for (let i = 0; i < n; i++) {
+      const person = this.sim.people[i];
       // neighbours differ: a scrambled pick per seat
-      const pool = this.sim.people[i].type === 'kid' && kids.length ? kids : grown.length ? grown : kids;
+      const pool = person.type === 'kid' && kids.length ? kids : grown.length ? grown : kids;
       const v = pool[((i * 2654435761) >>> 0) % pool.length];
       this.pVar[i] = v;
-      this.pSlot[i] = counts[v]++;
+      // past the first rows nobody sees the fine detail
+      const h = person.seat.head;
+      const lo = Math.hypot(h.x, h.z - 0.6) > 5.2 ? 1 : 0;
+      this.pLo[i] = lo;
+      this.pSlot[i] = lo ? far[v]++ : near[v]++;
+      if (person.seat.standing) standing++;
     }
-    this.pv = models.map((model, k) => {
-      const body = new THREE.InstancedMesh(model.body, model.bodyMat, Math.max(1, counts[k]));
-      const head = new THREE.InstancedMesh(model.head, model.headMat, Math.max(1, counts[k]));
-      for (const m of [body, head]) {
-        m.frustumCulled = false;
-        m.castShadow = false;
-        m.receiveShadow = false;
-        m.count = counts[k];
-        this.group.add(m);
+    const inst = (g: THREE.BufferGeometry, mat: THREE.Material, c: number) => {
+      const m = new THREE.InstancedMesh(g, mat, Math.max(1, c));
+      m.frustumCulled = false;
+      m.castShadow = false;
+      m.receiveShadow = false;
+      m.count = c;
+      this.group.add(m);
+      return m;
+    };
+    this.pv = models.map((model, k) => ({
+      model,
+      kid: KIDS.has(model.id),
+      body: inst(model.body, model.bodyMat, near[k]),
+      head: inst(model.head, model.headMat, near[k]),
+      loBody: inst(model.loBody, model.bodyMat, far[k]),
+      loHead: inst(model.loHead, model.headMat, far[k]),
+    }));
+    if (standing) {
+      // trousers and shoes, one metre tall, hung from the hips
+      const parts: THREE.BufferGeometry[] = [];
+      for (const x of [-0.1, 0.1]) {
+        parts.push(new THREE.CylinderGeometry(0.105, 0.07, 1, 12).translate(x, -0.5, 0));
+        parts.push(new THREE.BoxGeometry(0.12, 0.07, 0.26).translate(x, -0.985, 0.05));
       }
-      return { model, body, head };
-    });
+      // a seat for the hips, so the legs meet the coat
+      parts.push(new THREE.CylinderGeometry(0.2, 0.19, 0.12, 14).scale(1, 1, 0.7).translate(0, -0.04, 0));
+      const g = mergeGeometries(parts.map((q) => q.toNonIndexed()))!;
+      this.legs = inst(g, new THREE.MeshStandardMaterial({ color: 0x1d1917, roughness: 0.8 }), n);
+    }
     // the built crowd steps aside
     for (const m of [this.bodies, this.collars, this.forearms, this.hands, this.heads, this.eyes, this.pupils, this.glasses, ...this.hair.map((h) => h.mesh)]) m.visible = false;
   }
@@ -690,16 +719,31 @@ export class AudienceView {
       if (this.pv) {
         const v = this.pv[this.pVar[i]];
         const md = v.model;
-        const sm = (0.125 / md.eyeUp) * sc;
+        const lo = this.pLo[i] === 1;
+        // cartoon children carry big heads: a smaller child under them
+        const sm = (0.125 / md.eyeUp) * sc * (v.kid ? 0.8 : 1);
         // the neck sits under where the built head was, so the eyes land where they did
         PN.set(pos.x, pos.y + 0.017 * sc - 0.125 * sc, pos.z);
-        PS.setScalar(sm);
+        // on their feet: a longer coat under the same head
+        PS.setScalar(sm).multiply(s.set(1, seat.standing ? 1.15 : 1, 1));
         m.compose(PN, qb, PS);
         PM.makeTranslation(-md.neck.x, -md.neck.y, -md.neck.z);
         m.multiply(PM);
-        v.body.setMatrixAt(this.pSlot[i], m);
+        (lo ? v.loBody : v.body).setMatrixAt(this.pSlot[i], m);
+        if (this.legs) {
+          if (seat.standing && sc > 0.01) {
+            // from the hips to the floor
+            PT.copy(md.hip).sub(md.neck).multiplyScalar(sm);
+            PT.y *= 1.15;
+            PT.applyQuaternion(qb).add(PN);
+            const tall = Math.max(0.05, PT.y);
+            m.compose(PT, qb, s.set(sm, tall, sm));
+          } else m.copy(zero);
+          this.legs.setMatrixAt(i, m);
+        }
+        PS.setScalar(sm);
         m.compose(PN, q, PS);
-        v.head.setMatrixAt(this.pSlot[i], m);
+        (lo ? v.loHead : v.head).setMatrixAt(this.pSlot[i], m);
         eye = PT.copy(md.eye).multiplyScalar(sm).applyQuaternion(q).add(PN);
       } else eye = tmp.set(0, 0.014, 0.1).multiplyScalar(hsc).applyQuaternion(q).add(pos);
       // ---- beam ----
@@ -748,7 +792,8 @@ export class AudienceView {
       this.fPar.setXY(i, (this.pv ? 0.026 : 0.05) * hsc * (p.target === 'secret' || p.heat > 0.15 ? 1.4 : 1), off ? 0 : fa * this.beamMaster * (this.pv ? 0.8 : 1));
     }
     for (const mm of [this.bodies, this.collars, this.forearms, this.hands, this.heads, this.eyes, this.pupils, this.glasses, this.phones, this.cams, ...this.hair.map((h) => h.mesh)]) mm.instanceMatrix.needsUpdate = true;
-    if (this.pv) for (const v of this.pv) v.body.instanceMatrix.needsUpdate = v.head.instanceMatrix.needsUpdate = true;
+    if (this.pv) for (const v of this.pv) v.body.instanceMatrix.needsUpdate = v.head.instanceMatrix.needsUpdate = v.loBody.instanceMatrix.needsUpdate = v.loHead.instanceMatrix.needsUpdate = true;
+    if (this.legs) this.legs.instanceMatrix.needsUpdate = true;
     for (const a of [this.bStart, this.bEnd, this.bColor, this.bParams, this.pPos, this.pCol, this.pPar, this.fPos, this.fCol, this.fPar]) a.needsUpdate = true;
   }
 }

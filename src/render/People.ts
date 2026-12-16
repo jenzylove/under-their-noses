@@ -18,6 +18,11 @@ export interface PersonModel {
   eye: THREE.Vector3;
   /** metres from the neck up to the eyes: how big this bust's head is */
   eyeUp: number;
+  /** the far rows: the same person with fewer triangles, same texture */
+  loBody: THREE.BufferGeometry;
+  loHead: THREE.BufferGeometry;
+  /** the bottom of the body and the middle of the hips, in bust space */
+  hip: THREE.Vector3;
 }
 
 let loaded: PersonModel[] | null = null;
@@ -68,6 +73,25 @@ export async function loadPeople(base: string) {
           hg.computeBoundingBox();
           const front = hg.boundingBox!.max.z;
           const eye = new THREE.Vector3(0, e.eye, front - 0.02);
+          bg.computeBoundingBox();
+          const bb = bg.boundingBox!;
+          const hip = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y, bb.min.z + (bb.max.z - bb.min.z) * 0.35);
+          // the far copy, moved into the near copy's neck space
+          let loBody = bg;
+          let loHead = hg;
+          try {
+            const lo = await loader.loadAsync(base + e.file.replace(/\.glb$/, '-lo.glb'));
+            lo.scene.updateMatrixWorld(true);
+            lo.scene.traverse((o) => {
+              if (!(o as THREE.Mesh).isMesh) return;
+              const name = (o.name + ' ' + (o.parent?.name ?? '')).toLowerCase();
+              const g = (o as THREE.Mesh).geometry.clone().applyMatrix4(o.matrixWorld);
+              if (name.includes('head')) loHead = g.translate(-neck.x, -neck.y, -neck.z);
+              else if (name.includes('body')) loBody = g;
+            });
+          } catch {
+            /* no far copy: the near one does both */
+          }
           out.push({
             id: e.id,
             body: bg,
@@ -77,6 +101,9 @@ export async function loadPeople(base: string) {
             neck,
             eye,
             eyeUp: e.eye,
+            loBody,
+            loHead,
+            hip,
           });
         } catch {
           /* one bad file just leaves that person out */
