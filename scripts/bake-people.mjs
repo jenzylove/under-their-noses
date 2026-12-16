@@ -45,6 +45,17 @@ const LOOK =
   'Premium stylized 3D game character, realistic proportions, clean sculpted forms, hand painted textures, rich fabric detail, ' +
   'plain flat light grey background, soft even studio light, no chair visible, no props, no text, the whole head, torso and hands in frame, centred';
 
+// the magician stands, arms held out from the body so the game can take them off and drive its own
+const STAND =
+  'full body of one stage magician standing straight on a plain floor, A pose with both arms held straight out and down at 45 degrees away from the body, empty open hands, facing the camera straight on, head level, ' +
+  'Premium stylized 3D game character, realistic proportions, clean sculpted forms, hand painted textures, rich fabric detail, ' +
+  'plain flat light grey background, soft even studio light, no props, no text, the whole figure from hat to shoes in frame, centred';
+export const MAGI = {
+  magician: 'a charming stage magician in his forties with a waxed black handlebar moustache, warm brown skin, a tall black silk top hat with a deep red band, a black tailcoat with satin lapels, a white wing collar shirt, white waistcoat, black bow tie, black trousers with a satin stripe, polished black shoes, white gloves',
+};
+if (has('--magician')) { for (const k of Object.keys(PEOPLE)) delete PEOPLE[k]; Object.assign(PEOPLE, MAGI); }
+const SEED = Number((args.find((a) => a.startsWith('--seed=')) ?? '--seed=77').slice(7));
+
 const key = process.env.FAL_KEY;
 const H = { authorization: `Key ${key}`, 'content-type': 'application/json' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -73,8 +84,8 @@ await Promise.all(Object.entries(PEOPLE).map(async ([id, who]) => {
   if (only.length && !only.includes(id)) return;
   try {
     if (has('--photos')) {
-      const r = await run(IMG, { prompt: `${who}. ${LOOK}`, image_size: { width: 1024, height: 1024 }, num_images: 1, output_format: 'png', seed: 77 }, id);
-      await download(r.images[0].url, path.join(srcDir, id + '.png'));
+      const r = await run(IMG, { prompt: `${who}. ${has('--magician') ? STAND : LOOK}`, image_size: { width: 1024, height: 1024 }, num_images: 1, output_format: 'png', seed: SEED }, id);
+      await download(r.images[0].url, path.join(srcDir, id + (has('--magician') && SEED !== 77 ? '-' + SEED : '') + '.png'));
       console.log(`\r  ${id}.png`);
     }
     if (has('--models')) {

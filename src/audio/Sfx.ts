@@ -18,6 +18,43 @@ export class Sfx {
   private clapT = 0;
   muted = false;
   voices = new Map<string, AudioBuffer>();
+  /** recorded house sounds (scripts/bake-sfx.mjs); the synth stands in when one is missing */
+  samples = new Map<string, AudioBuffer>();
+  private loops = new Map<string, { g: GainNode; s: AudioBufferSourceNode }>();
+
+  /** a looping recorded bed at a level; false when there is no recording */
+  private bed(id: string, level: number, dry = 0.9, wet = 0.35) {
+    const buf = this.samples.get(id);
+    if (!buf || !this.ctx) return false;
+    let l = this.loops.get(id);
+    if (!l) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const g = this.ctx.createGain();
+      g.gain.value = 0;
+      src.connect(g).connect(this.out(dry, wet));
+      src.start(0, Math.random() * buf.duration);
+      l = { g, s: src };
+      this.loops.set(id, l);
+    }
+    l.g.gain.setTargetAtTime(level, this.ctx.currentTime, 0.25);
+    return true;
+  }
+
+  /** a one shot recording, a touch faster or slower each time so repeats do not sound copied */
+  private shot(id: string, gain = 1, wet = 0.3) {
+    const buf = this.samples.get(id);
+    if (!buf || !this.ctx) return false;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = 0.94 + Math.random() * 0.12;
+    const g = this.ctx.createGain();
+    g.gain.value = gain;
+    src.connect(g).connect(this.out(1, wet));
+    src.start();
+    return true;
+  }
 
   start() {
     if (this.ctx) {
@@ -105,6 +142,7 @@ export class Sfx {
   /** the house: a low, shifting murmur that rises and falls with the crowd's mood */
   murmurLevel(level: number) {
     if (!this.ctx) return;
+    if (this.bed('murmur', level * 0.8)) return;
     const ctx = this.ctx;
     if (!this.murmur) {
       const src = ctx.createBufferSource();
@@ -139,12 +177,19 @@ export class Sfx {
   /** sustained applause, 0..1; call every frame or when it changes */
   applause(level: number) {
     this.clapLevel = level;
+    // recorded: a warm house under a roaring one, mixed by how big the moment is
+    const big = Math.min(1, Math.max(0, (level - 0.45) / 0.5));
+    const warm = Math.min(1, level * 2.2) * (1 - big * 0.6);
+    if (this.samples.has('applause_big')) {
+      this.bed('applause_warm', warm * 0.75);
+      this.bed('applause_big', big * 0.9);
+    }
   }
 
   update(dt: number) {
     if (!this.ctx) return;
     // applause as a cloud of individual claps
-    if (this.clapLevel > 0.02) {
+    if (this.clapLevel > 0.02 && !this.samples.has('applause_big')) {
       this.clapT -= dt;
       while (this.clapT <= 0) {
         this.clapT += 1 / (40 + 220 * this.clapLevel);
@@ -176,6 +221,7 @@ export class Sfx {
   /** a collective intake of breath */
   gasp(size = 1) {
     if (!this.ctx) return;
+    if (this.shot(size >= 0.95 ? 'gasp_big' : 'gasp', 0.55 + 0.45 * Math.min(1, size))) return;
     const ctx = this.ctx;
     const t = ctx.currentTime;
     const s = this.noise(1.4);
@@ -197,12 +243,14 @@ export class Sfx {
   /** a disappointed groan, or laughter at a fumble */
   groan() {
     if (!this.ctx) return;
+    if (this.shot('groan', 0.8)) return;
     const t = this.ctx.currentTime;
     for (let i = 0; i < 7; i++) this.vowel(t + Math.random() * 0.3, 'aw', 0.07, true);
   }
 
   laugh() {
     if (!this.ctx) return;
+    if (this.shot('laugh', 0.75)) return;
     const t = this.ctx.currentTime;
     for (let p = 0; p < 6; p++) {
       const t0 = t + Math.random() * 0.4;
@@ -287,6 +335,7 @@ export class Sfx {
   /** coin ting / metal glint */
   ting(pitch = 1) {
     if (!this.ctx) return;
+    if (pitch >= 0.9 && pitch <= 1.2 && this.shot('coin', 0.45, 0.5)) return;
     const ctx = this.ctx;
     const t = ctx.currentTime;
     for (const [m, a, d] of [[1, 0.12, 1.2], [2.76, 0.06, 0.7], [5.4, 0.03, 0.35], [8.9, 0.015, 0.2]] as const) {
@@ -304,6 +353,7 @@ export class Sfx {
   /** the flourish: a soft cloth whoosh */
   whoosh(amount = 1) {
     if (!this.ctx) return;
+    if (this.shot('whoosh', 0.35 * amount, 0.25)) return;
     const ctx = this.ctx;
     const t = ctx.currentTime;
     const s = this.noise(0.5);
@@ -611,6 +661,7 @@ export class Sfx {
   /** load baked voice lines listed in a manifest; missing files are fine */
   async loadVoices(base: string) {
     if (!this.ctx) return;
+    const house = this.loadSamples(base.replace(/voice\/$/, 'sfx/'));
     try {
       const res = await fetch(base + 'manifest.json');
       if (!res.ok) return;
@@ -629,6 +680,50 @@ export class Sfx {
       );
     } catch {
       /* no baked audio yet */
+    }
+    await house;
+  }
+
+  /** load the recorded house sounds, each levelled to the same loudness */
+  async loadSamples(base: string) {
+    if (!this.ctx || this.samples.size) return;
+    try {
+      const res = await fetch(base + 'manifest.json');
+      if (!res.ok) return;
+      const list: { id: string; file: string }[] = await res.json();
+      await Promise.all(
+        list.map(async (e) => {
+          try {
+            const r = await fetch(base + e.file);
+            if (!r.ok) return;
+            const buf = await this.ctx!.decodeAudioData(await r.arrayBuffer());
+            // level by loudness, so a quiet take and a loud one sit together
+            let sum = 0;
+            let n = 0;
+            for (let c = 0; c < buf.numberOfChannels; c++) {
+              const d = buf.getChannelData(c);
+              for (let i = 0; i < d.length; i += 4) {
+                sum += d[i] * d[i];
+                n++;
+              }
+            }
+            const rms = Math.sqrt(sum / Math.max(1, n));
+            const k = Math.min(6, 0.14 / Math.max(1e-4, rms));
+            let peak = 0;
+            for (let c = 0; c < buf.numberOfChannels; c++) for (const v of buf.getChannelData(c)) peak = Math.max(peak, Math.abs(v));
+            const gain = Math.min(k, 0.98 / Math.max(1e-4, peak));
+            for (let c = 0; c < buf.numberOfChannels; c++) {
+              const d = buf.getChannelData(c);
+              for (let i = 0; i < d.length; i++) d[i] *= gain;
+            }
+            this.samples.set(e.id, buf);
+          } catch {
+            /* that sound stays synthesized */
+          }
+        }),
+      );
+    } catch {
+      /* no recordings: the synth plays */
     }
   }
 }
