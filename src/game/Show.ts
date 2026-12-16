@@ -336,25 +336,29 @@ export class Show {
       return out;
     }
     // the first time a sceptic or a rival sits in, point at them until the steal
-    if (!first && p.beat <= 1) {
+    if (!first && p.state === 'setup') {
       const people = w.sim.people;
       const i = people.findIndex((q) => q.type === 'sceptic' || q.type === 'rival');
-      if (i >= 0 && (this.idx <= 1 || this.venue.id !== 'palace')) {
+      if (i >= 0) {
         const q = people[i];
         const sc = q.type === 'sceptic';
         const up = sc && q.target === 'face';
         out.push({ id: 'odd', text: up ? 'He looks up!' : sc ? 'The sceptic' : 'A rival magician', sub: up ? 'Talk now, then steal' : sc ? 'Watches the hand that keeps still' : 'Always watches your secret hand', pos: q.eye.clone(), side: 'up', kind: up ? 'good' : 'warn' });
       }
     }
-    // every trick: how many eyes are on your hands right now, so you know when to move
-    if (!first && p.state === 'setup') {
+    // every trick: how many eyes are on your hands right now, so you know when to move (only while a secret move is due)
+    const due = !p.def.beats || !!p.currentBeat?.keys?.some((k) => k === 'A' || k === 'S' || k === 'D');
+    if (!first && p.state === 'setup' && due) {
       // sample the path the secret hand would take: from where it rests up to the show hand
-      const path = [0, 0.33, 0.66, 1].map((k) => secret.clone().lerp(show, k));
+      // holding a load, the next move usually carries it to its container
+      const into = w.held('secret') && p.def.loadInto && p.def.loadInto !== 'mouth' ? w.objects.get(p.def.loadInto) : null;
+      const dest = into ? into.mesh.getWorldPosition(new THREE.Vector3()) : show;
+      const path = [0, 0.33, 0.66, 1].map((k) => secret.clone().lerp(dest, k));
       const risk = w.sim.wouldSee(path);
-      const safe = risk <= 2;
+      const safe = risk === 0;
       const face = w.magician.facePos(new THREE.Vector3());
       const high = !safe && w.talking > 0 && show.distanceTo(face) < 0.55;
-      out.push({ id: 'secret', text: safe ? 'Safe now' : `${risk} watching your hands`, sub: safe ? 'Make your secret move' : high ? 'Lower your show hand: it is too close to your face' : 'Talk or flash to pull them away', pos: secret, side: 'left', kind: safe ? 'good' : 'warn' });
+      out.push({ id: 'secret', text: safe ? 'Safe now' : risk === 1 ? '1 still watching your hands' : `${risk} watching your hands`, sub: safe ? 'Make your secret move' : high ? 'Lower your show hand: it is too close to your face' : 'Talk or flash to pull them away', pos: secret, side: 'left', kind: safe ? 'good' : 'warn' });
     }
     if (!first) return out;
     const b = p.beat;

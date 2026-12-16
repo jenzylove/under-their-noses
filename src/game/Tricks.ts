@@ -179,8 +179,8 @@ export const TRICKS: Record<string, TrickDef> = {
         done: (p) => inHolder(p.w, 'card', 'secret'),
       },
       {
-        prompt: 'Press S to slip it into the wallet. Wave big with your other hand to cover it.',
-        keys: ['S'],
+        prompt: 'Click for a big flourish so they look up, then press S while your hand says Safe: the card slips into the wallet.',
+        keys: ['Click', 'S'],
         done: (p) => inHolder(p.w, 'card', 'inside', 'wallet'),
       },
       {
