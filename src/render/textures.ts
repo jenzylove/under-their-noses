@@ -113,7 +113,7 @@ export function cardFace(rank: string, suit: '♠' | '♥' | '♦' | '♣', back
   } else {
     const red = suit === '♥' || suit === '♦';
     g.fillStyle = red ? '#b0182a' : '#141414';
-    g.font = '600 74px "Cormorant Garamond", Georgia, serif';
+    g.font = '600 74px "Bodoni Moda Variable", Didot, serif';
     g.textAlign = 'center';
     g.fillText(rank, 52, 86);
     g.font = '64px Georgia, serif';
@@ -123,7 +123,7 @@ export function cardFace(rank: string, suit: '♠' | '♥' | '♦' | '♣', back
     g.save();
     g.translate(360, 512);
     g.rotate(Math.PI);
-    g.font = '600 74px "Cormorant Garamond", Georgia, serif';
+    g.font = '600 74px "Bodoni Moda Variable", Didot, serif';
     g.fillText(rank, 52, 86);
     g.font = '64px Georgia, serif';
     g.fillText(suit, 52, 146);

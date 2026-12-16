@@ -5,8 +5,8 @@
   --ink-dim: rgba(243, 234, 219, 0.62);
   --red: #ff4a3a;
   --panel: rgba(10, 6, 6, 0.62);
-  --serif: 'Cormorant Garamond', Georgia, serif;
-  --sans: 'Inter', system-ui, sans-serif;
+  --serif: 'Bodoni Moda Variable', 'Bodoni Moda', Didot, serif;
+  --sans: 'Manrope Variable', 'Manrope', system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
@@ -212,62 +212,62 @@ body.replaying #ui .trick, body.replaying #ui .house, body.replaying #ui .prompt
    Theatre programme: cream paper, ink, a red rule
    ========================================================= */
 :root {
-  --paper: #efe3c8;
-  --paper-2: #e3d3b0;
-  --ink-p: #2a1a10;
-  --ink-p-dim: rgba(42, 26, 16, 0.66);
+  --paper: #17110e;
+  --paper-2: #0c0908;
+  --ink-p: #f5ecdc;
+  --ink-p-dim: rgba(245, 236, 220, 0.62);
   --rule: #9a7434;
-  --red-ink: #8c1c16;
+  --red-ink: #ff7a5e;
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.25 0 0 0 0 0.12 0 0 0 0.22 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 .paper {
-  background: var(--grain), radial-gradient(ellipse at 30% 20%, #f6ecd6, var(--paper) 55%, var(--paper-2));
+  background: var(--grain), radial-gradient(ellipse at 30% 20%, #251a14, var(--paper) 55%, var(--paper-2));
   color: var(--ink-p);
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.4) inset, 0 18px 40px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
 }
 
 /* trick card: a programme slip */
 .trick { padding: 14px 20px 14px; border-radius: 3px; max-width: 30vw; min-width: 250px;
-  background: var(--grain), radial-gradient(ellipse at 30% 20%, #f6ecd6, var(--paper) 55%, var(--paper-2));
+  background: var(--grain), radial-gradient(ellipse at 30% 20%, #251a14, var(--paper) 55%, var(--paper-2));
   color: var(--ink-p); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
   outline: 1px solid rgba(154, 116, 52, 0.55); outline-offset: -6px; }
-.trick.on { transform: rotate(-0.8deg); }
+.trick.on { transform: none; }
 .trick .venue { color: var(--red-ink); font-weight: 600; font-size: 10px; }
 .trick .name { color: var(--ink-p); }
 .trick .effect { color: var(--ink-p-dim); border-top: 1px solid rgba(154, 116, 52, 0.45); padding-top: 6px; margin-top: 8px; }
 
 /* the house board */
 .house { width: 262px; padding: 14px 18px 8px; border-radius: 3px;
-  background: var(--grain), radial-gradient(ellipse at 30% 20%, #f6ecd6, var(--paper) 55%, var(--paper-2));
+  background: var(--grain), radial-gradient(ellipse at 30% 20%, #251a14, var(--paper) 55%, var(--paper-2));
   color: var(--ink-p); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
   outline: 1px solid rgba(154, 116, 52, 0.55); outline-offset: -6px; }
-.house.on { transform: rotate(0.6deg); }
+.house.on { transform: none; }
 .house .hd { font-family: var(--serif); font-style: italic; font-size: 20px; margin-bottom: 8px; border-bottom: 1px solid rgba(154, 116, 52, 0.45); padding-bottom: 4px; }
 .house .row { color: var(--ink-p-dim); font-size: 10px; letter-spacing: 0.14em; font-weight: 600; }
 .house .row span:last-child { color: var(--ink-p); }
-.house .bar { background: rgba(42, 26, 16, 0.14); height: 4px; }
+.house .bar { background: rgba(245, 236, 220, 0.14); height: 4px; }
 .house .bar > i { background: linear-gradient(90deg, #b07c2a, #d9a440); }
 .house .bar.setup > i { background: linear-gradient(90deg, #2f5a8a, #4f86c0); }
 .house .pips { gap: 6px; }
 .house .pip { width: 24px; height: 14px; border: none; border-radius: 0; background: none; }
-.house .pip svg { width: 100%; height: 100%; fill: none; stroke: rgba(42, 26, 16, 0.45); stroke-width: 1.6; }
+.house .pip svg { width: 100%; height: 100%; fill: none; stroke: rgba(245, 236, 220, 0.45); stroke-width: 1.6; }
 .house .pip.on { background: none; box-shadow: none; }
-.house .pip.on svg { stroke: var(--red-ink); fill: rgba(140, 28, 22, 0.18); }
+.house .pip.on svg { stroke: var(--red-ink); fill: rgba(255, 122, 94, 0.18); }
 .house .pip.on svg circle { fill: var(--red-ink); }
 .house .fine { font-family: var(--serif); font-style: italic; font-size: 13px; color: var(--ink-p-dim); margin: -3px 0 10px; }
-.house .patter .ring { background: radial-gradient(closest-side, var(--paper) 62%, transparent 64%), conic-gradient(#b07c2a calc(var(--p) * 1%), rgba(42, 26, 16, 0.15) 0); }
+.house .patter .ring { background: radial-gradient(closest-side, var(--paper) 62%, transparent 64%), conic-gradient(#b07c2a calc(var(--p) * 1%), rgba(245, 236, 220, 0.15) 0); }
 
 /* the instruction ribbon */
 .prompt { padding: 12px 26px 14px; border-radius: 3px; width: min(640px, 44vw);
-  background: var(--grain), radial-gradient(ellipse at 50% 0%, #f6ecd6, var(--paper) 60%, var(--paper-2));
+  background: var(--grain), radial-gradient(ellipse at 50% 0%, #251a14, var(--paper) 60%, var(--paper-2));
   color: var(--ink-p); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55); }
 .prompt .text { text-shadow: none; color: var(--ink-p); font-size: clamp(18px, 1.5vw, 25px); }
 .prompt .step { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 10px; font-weight: 600; letter-spacing: 0.26em; text-transform: uppercase; color: var(--red-ink); margin-bottom: 6px; }
 .prompt .dots { display: inline-flex; gap: 5px; }
 .prompt .dots i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--red-ink); }
 .prompt .dots i.done { background: var(--red-ink); }
-.prompt .dots i.now { background: rgba(140, 28, 22, 0.35); box-shadow: 0 0 0 2px rgba(140, 28, 22, 0.2); }
-.prompt .key, .key { color: var(--ink-p); background: linear-gradient(#fbf4e4, #e6d6b6); border: 1px solid rgba(42, 26, 16, 0.35); border-bottom-width: 3px; font-weight: 600; }
+.prompt .dots i.now { background: rgba(255, 122, 94, 0.35); box-shadow: 0 0 0 2px rgba(255, 122, 94, 0.2); }
+.prompt .key, .key { color: #1a0f06; background: linear-gradient(#f6dc9c, #c99a48); border: 1px solid rgba(255, 230, 170, 0.5); border-bottom: 3px solid #7a5a26; font-weight: 700; }
 
 /* the secret hand: a dial that tells you who can see it */
 .secret { padding: 10px 18px 10px 10px; border-radius: 999px; background: rgba(8, 5, 4, 0.78); border: 1px solid rgba(120, 220, 150, 0.4); }
@@ -286,7 +286,7 @@ body.replaying #ui .trick, body.replaying #ui .house, body.replaying #ui .prompt
 .tag.left .ln { transform: rotate(-142deg); }
 .tag.up .ln { transform: rotate(-90deg); width: 48px; }
 .tag .lb { position: absolute; white-space: nowrap; padding: 6px 11px 7px; border-radius: 3px;
-  background: var(--grain), linear-gradient(#f6ecd6, var(--paper)); color: var(--ink-p); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5); }
+  background: var(--grain), linear-gradient(#251a14, var(--paper)); color: var(--ink-p); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5); }
 .tag.right .lb { left: 52px; top: -70px; }
 .tag.left .lb { right: 52px; top: -70px; }
 .tag.up .lb { left: 0; top: -92px; transform: translateX(-50%); text-align: center; }
@@ -294,34 +294,34 @@ body.replaying #ui .trick, body.replaying #ui .house, body.replaying #ui .prompt
 .tag .lb span { display: block; font-size: 10.5px; letter-spacing: 0.08em; color: var(--ink-p-dim); margin-top: 2px; }
 .tag.warn .pt { background: #ff5a44; box-shadow: 0 0 0 4px rgba(255, 90, 70, 0.3), 0 0 18px rgba(255, 70, 50, 0.9); }
 .tag.warn .ln { background: #ff7a66; }
-.tag.warn .lb { background: linear-gradient(#ffdcd4, #f4bcae); }
-.tag.warn .lb b { color: #7a1410; }
+.tag.warn .lb { background: linear-gradient(#3a1410, #24100c); }
+.tag.warn .lb b { color: #ffb4a4; }
 .tag.good .pt { background: #8fe0a4; box-shadow: 0 0 0 4px rgba(120, 220, 150, 0.3), 0 0 18px rgba(120, 220, 150, 0.8); }
 .tag.good .ln { background: #a8e8b8; }
-.tag.good .lb b { color: #1e5a30; }
+.tag.good .lb b { color: #a8f0bc; }
 
 /* the result: a ticket with a stamped verdict */
-.result { background: var(--grain), radial-gradient(ellipse at 30% 20%, #f6ecd6, var(--paper) 55%, var(--paper-2)); color: var(--ink-p);
+.result { background: var(--grain), radial-gradient(ellipse at 30% 20%, #251a14, var(--paper) 55%, var(--paper-2)); color: var(--ink-p);
   border: none; border-radius: 4px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7); outline: 1px solid rgba(154, 116, 52, 0.55); outline-offset: -8px;
   -webkit-mask: radial-gradient(circle 9px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 9px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
   mask: radial-gradient(circle 9px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 9px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat; }
 .result .verdict { display: inline-block; padding: 4px 18px 8px; border: 3px double currentColor; border-radius: 4px; transform: rotate(-3deg); }
-.result .verdict.good { color: #2a6a3a; }
+.result .verdict.good { color: #9fe6a8; }
 .result .verdict.bad { color: var(--red-ink); }
 .result .why { color: var(--ink-p-dim); font-size: 14.5px; }
-.result .stats { border-top: 1px dashed rgba(42, 26, 16, 0.3); border-bottom: 1px dashed rgba(42, 26, 16, 0.3); padding: 12px 0; }
+.result .stats { border-top: 1px dashed rgba(245, 236, 220, 0.3); border-bottom: 1px dashed rgba(245, 236, 220, 0.3); padding: 12px 0; }
 .result .stat b { color: var(--ink-p); }
 .result .stat span { color: var(--ink-p-dim); }
-.result .btn { color: var(--ink-p); border-color: rgba(42, 26, 16, 0.45); }
-.result .btn:hover { background: rgba(42, 26, 16, 0.08); }
+.result .btn { color: var(--ink-p); border-color: rgba(245, 236, 220, 0.45); }
+.result .btn:hover { background: rgba(245, 236, 220, 0.08); }
 .result .btn.primary { background: var(--ink-p); color: var(--paper); border-color: var(--ink-p); }
-.result .btn.primary:hover { background: #4a2e1c; }
+.result .btn.primary:hover { background: #fff6e4; }
 
 /* the programme page before the first trick */
 .intro { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 55%, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.7)); opacity: 0; pointer-events: none; transition: opacity 0.6s; }
 .intro.on { opacity: 1; pointer-events: auto; }
-.intro .page { width: min(980px, 90vw); padding: 34px 44px 32px; border-radius: 4px; text-align: center; transform: rotate(-0.4deg);
-  background: var(--grain), radial-gradient(ellipse at 30% 20%, #f6ecd6, var(--paper) 55%, var(--paper-2)); color: var(--ink-p);
+.intro .page { width: min(980px, 90vw); padding: 34px 44px 32px; border-radius: 4px; text-align: center; 
+  background: var(--grain), radial-gradient(ellipse at 30% 20%, #251a14, var(--paper) 55%, var(--paper-2)); color: var(--ink-p);
   box-shadow: 0 40px 100px rgba(0, 0, 0, 0.75); outline: 1px solid rgba(154, 116, 52, 0.6); outline-offset: -10px; }
 .intro .kicker { font-size: 11px; font-weight: 600; letter-spacing: 0.34em; text-transform: uppercase; color: var(--red-ink); }
 .intro h2 { font-family: var(--serif); font-style: italic; font-weight: 500; font-size: clamp(34px, 3.4vw, 54px); margin: 6px 0 18px; }
@@ -422,3 +422,26 @@ body.opening canvas#gl { cursor: default; }
 .op-nav { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .op-nav .op-btn { width: 100%; }
 @media (max-height: 760px) { .op-a { padding: 16px 22px 10px; } .op-b { padding: 10px 22px 8px; } .op-brief p { font-size: 14px; margin-bottom: 10px; } }
+
+/* lacquer and brass: one panel look for every card */
+.trick, .house, .prompt, .tag .lb, .result, .intro .page {
+  background: linear-gradient(180deg, rgba(30, 21, 16, 0.86), rgba(10, 7, 6, 0.8)) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(1.2); backdrop-filter: blur(8px) saturate(1.2);
+  outline: none !important; border: 1px solid rgba(232, 199, 122, 0.26) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 228, 170, 0.14), 0 24px 60px rgba(0, 0, 0, 0.55) !important; }
+.tag.warn .lb { background: linear-gradient(180deg, rgba(70, 18, 12, 0.9), rgba(30, 8, 6, 0.86)) !important; border-color: rgba(255, 110, 90, 0.5) !important; }
+.tag.good .lb { border-color: rgba(140, 230, 160, 0.45) !important; }
+.tag .pt { background: #f6dc9c; }
+.tag .ln { background: rgba(246, 220, 156, 0.85); }
+.trick .venue, .house .row, .prompt .step, .intro .kicker, .intro .goal span, .op-dots span, .op-view-label, .moment .sb { font-family: var(--sans); font-weight: 700; }
+.trick .venue { color: var(--gold); letter-spacing: 0.32em; }
+.trick .name, .house .hd, .prompt .text, .tag .lb b, .intro h2, .intro .col b, .intro .goal, .moment .hd, .op-cap, .op-kicker, .op-title h1, .op-title p, .op-brief h2, .op-bub, .title h1, .title .sub, .result h2 { font-variation-settings: 'opsz' 28; }
+.trick .name { color: #fff3dc; font-weight: 500; }
+.house .hd { color: var(--gold); }
+.prompt .text { color: #fff6e6; font-weight: 400; }
+.result .btn.primary, .intro .btn.primary { background: linear-gradient(180deg, #f6dc9c, #d1a24e); color: #1a0f06; border-color: transparent; }
+.result .btn.primary:hover, .intro .btn.primary:hover { background: linear-gradient(180deg, #ffe7b0, #deb060); }
+.intro .col svg { background: #070505; box-shadow: inset 0 0 0 1px rgba(232, 199, 122, 0.18); }
+.house .patter .ring { background: radial-gradient(closest-side, #14100d 62%, transparent 64%), conic-gradient(var(--gold) calc(var(--p) * 1%), rgba(245, 236, 220, 0.15) 0); }
+.house .pip.on svg { stroke: #ff6a55; fill: rgba(255, 90, 70, 0.25); filter: drop-shadow(0 0 6px rgba(255, 80, 60, 0.8)); }
+.house .pip.on svg circle { fill: #ff6a55; }

@@ -4,3 +4,5 @@ dist
 *.local
 /shots
 scripts/.props-src/
+scripts/.people-src/
+scripts/.people-raw/

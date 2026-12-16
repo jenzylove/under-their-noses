@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { peopleModels, type PersonModel } from './People';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SPOT_MAX, CONE_HALF, GazeSim, Person } from '../sim/Gaze';
 import { CrowdType } from '../game/venues';
@@ -461,7 +462,9 @@ export class AudienceView {
         void main(){
           vec4 mv = viewMatrix * modelMatrix * vec4(iPos, 1.);
           mv.xy += position.xy * iPar.x;
-          vUv = position.xy; vCol = iCol; vA = iPar.y;
+          vUv = position.xy; vCol = iCol;
+            // a face right by the lens shows its eyes, not a glow
+            vA = iPar.y * smoothstep(1.1, 2.6, -mv.z);
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */ `
@@ -501,7 +504,9 @@ export class AudienceView {
             vec4 mv = viewMatrix * modelMatrix * vec4(iPos, 1.);
             mv.z += 0.06; // sit just in front of the face
             mv.xy += position.xy * vec2(iPar.x * 1.6, iPar.x * 0.75);
-            vUv = position.xy; vCol = iCol; vA = iPar.y;
+            vUv = position.xy; vCol = iCol;
+            // a face right by the lens shows its eyes, not a glow
+            vA = iPar.y * smoothstep(1.1, 2.6, -mv.z);
             gl_Position = projectionMatrix * mv;
           }`,
         fragmentShader: /* glsl */ `
@@ -529,8 +534,52 @@ export class AudienceView {
     for (const m of [this.bodies, this.collars, this.forearms, this.hands, this.heads, this.eyes, this.pupils, this.glasses, this.phones, this.cams, ...this.hair.map((h) => h.mesh)]) m.frustumCulled = false;
   }
 
+  /** the sculpted crowd, one instanced batch per person model, once the files are in */
+  private pv: { model: PersonModel; body: THREE.InstancedMesh; head: THREE.InstancedMesh }[] | null = null;
+  private pVar: Int32Array = new Int32Array(0);
+  private pSlot: Int32Array = new Int32Array(0);
+  private buildPeople(models: PersonModel[]) {
+    const KIDS = new Set(['boy', 'girl', 'redhead']);
+    const n = this.sim.size;
+    this.pVar = new Int32Array(n);
+    this.pSlot = new Int32Array(n);
+    const counts = models.map(() => 0);
+    // children sit in the kids' seats, grown ups everywhere else
+    const kids = models.map((m, k) => (KIDS.has(m.id) ? k : -1)).filter((k) => k >= 0);
+    const grown = models.map((m, k) => (KIDS.has(m.id) ? -1 : k)).filter((k) => k >= 0);
+    for (let i = 0; i < n; i++) {
+      // neighbours differ: a scrambled pick per seat
+      const pool = this.sim.people[i].type === 'kid' && kids.length ? kids : grown.length ? grown : kids;
+      const v = pool[((i * 2654435761) >>> 0) % pool.length];
+      this.pVar[i] = v;
+      this.pSlot[i] = counts[v]++;
+    }
+    this.pv = models.map((model, k) => {
+      const body = new THREE.InstancedMesh(model.body, model.bodyMat, Math.max(1, counts[k]));
+      const head = new THREE.InstancedMesh(model.head, model.headMat, Math.max(1, counts[k]));
+      for (const m of [body, head]) {
+        m.frustumCulled = false;
+        m.castShadow = false;
+        m.receiveShadow = false;
+        m.count = counts[k];
+        this.group.add(m);
+      }
+      return { model, body, head };
+    });
+    // the built crowd steps aside
+    for (const m of [this.bodies, this.collars, this.forearms, this.hands, this.heads, this.eyes, this.pupils, this.glasses, ...this.hair.map((h) => h.mesh)]) m.visible = false;
+  }
+
   update(dt: number) {
     this.t += dt;
+    if (!this.pv) {
+      const pm = peopleModels();
+      if (pm) this.buildPeople(pm);
+    }
+    const PM = new THREE.Matrix4();
+    const PS = new THREE.Vector3();
+    const PN = new THREE.Vector3();
+    const PT = new THREE.Vector3();
     this.mat.uniforms.uTime.value = this.t;
     this.gasp = Math.max(0, this.gasp - dt * 0.7);
     const sim = this.sim;
@@ -636,8 +685,24 @@ export class AudienceView {
         m.compose(tmp, q, s.set(1, 1, 1));
         this.cams.setMatrixAt(cam++, m);
       }
+      // ---- the sculpted person, when there is one ----
+      let eye: THREE.Vector3;
+      if (this.pv) {
+        const v = this.pv[this.pVar[i]];
+        const md = v.model;
+        const sm = (0.125 / md.eyeUp) * sc;
+        // the neck sits under where the built head was, so the eyes land where they did
+        PN.set(pos.x, pos.y + 0.017 * sc - 0.125 * sc, pos.z);
+        PS.setScalar(sm);
+        m.compose(PN, qb, PS);
+        PM.makeTranslation(-md.neck.x, -md.neck.y, -md.neck.z);
+        m.multiply(PM);
+        v.body.setMatrixAt(this.pSlot[i], m);
+        m.compose(PN, q, PS);
+        v.head.setMatrixAt(this.pSlot[i], m);
+        eye = PT.copy(md.eye).multiplyScalar(sm).applyQuaternion(q).add(PN);
+      } else eye = tmp.set(0, 0.014, 0.1).multiplyScalar(hsc).applyQuaternion(q).add(pos);
       // ---- beam ----
-      const eye = tmp.set(0, 0.014, 0.1).multiplyScalar(hsc).applyQuaternion(q).add(pos);
       if (this.eyePos.length !== sim.size * 3) this.eyePos = new Float32Array(sim.size * 3);
       this.eyePos[i * 3] = eye.x;
       this.eyePos[i * 3 + 1] = eye.y;
@@ -679,9 +744,11 @@ export class AudienceView {
       }
       this.fPos.setXYZ(i, eye.x, eye.y, eye.z);
       this.fCol.setXYZ(i, col.r, col.g, col.b);
-      this.fPar.setXY(i, 0.05 * hsc * (p.target === 'secret' || p.heat > 0.15 ? 1.4 : 1), off ? 0 : fa * this.beamMaster);
+      // on a sculpted face the glow is a glint between the eyes, so the face still reads
+      this.fPar.setXY(i, (this.pv ? 0.026 : 0.05) * hsc * (p.target === 'secret' || p.heat > 0.15 ? 1.4 : 1), off ? 0 : fa * this.beamMaster * (this.pv ? 0.8 : 1));
     }
     for (const mm of [this.bodies, this.collars, this.forearms, this.hands, this.heads, this.eyes, this.pupils, this.glasses, this.phones, this.cams, ...this.hair.map((h) => h.mesh)]) mm.instanceMatrix.needsUpdate = true;
+    if (this.pv) for (const v of this.pv) v.body.instanceMatrix.needsUpdate = v.head.instanceMatrix.needsUpdate = true;
     for (const a of [this.bStart, this.bEnd, this.bColor, this.bParams, this.pPos, this.pCol, this.pPar, this.fPos, this.fCol, this.fPar]) a.needsUpdate = true;
   }
 }

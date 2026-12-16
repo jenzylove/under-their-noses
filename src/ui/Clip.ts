@@ -70,14 +70,14 @@ export class Clip {
     g.fillText('UNDER THEIR NOSES', 44, H - 70);
     g.letterSpacing = '0px';
     g.fillStyle = 'rgba(243,234,219,0.95)';
-    g.font = 'italic 500 34px "Cormorant Garamond", Georgia, serif';
+    g.font = 'italic 500 34px "Bodoni Moda Variable", Didot, serif';
     g.fillText(seat, 44, H - 34);
     // the circled move, large
     if (circled) {
       const a = Math.min(1, circledAge * 4);
       g.globalAlpha = a;
       g.textAlign = 'center';
-      g.font = 'italic 500 58px "Cormorant Garamond", Georgia, serif';
+      g.font = 'italic 500 58px "Bodoni Moda Variable", Didot, serif';
       g.shadowColor = 'rgba(0,0,0,0.9)';
       g.shadowBlur = 18;
       g.fillStyle = '#ffd27a';

@@ -1,9 +1,7 @@
 import * as THREE from 'three';
-import '@fontsource/cormorant-garamond/latin-400-italic.css';
-import '@fontsource/cormorant-garamond/latin-500-italic.css';
-import '@fontsource/cormorant-garamond/latin-500.css';
-import '@fontsource/inter/latin-400.css';
-import '@fontsource/inter/latin-600.css';
+import '@fontsource-variable/bodoni-moda/opsz.css';
+import '@fontsource-variable/bodoni-moda/opsz-italic.css';
+import '@fontsource-variable/manrope/index.css';
 import './ui/style.css';
 import { Renderer } from './render/Renderer';
 import { World } from './game/World';
@@ -14,6 +12,7 @@ import { sfx } from './audio/Sfx';
 import { platform } from './platform/opengame';
 import { voiceId, voiceRole } from './audio/voiceLines';
 import { loadPropModels } from './render/PropModels';
+import { loadPeople } from './render/People';
 import { TABLE_TOP } from './render/Theatre';
 import type { SecretKey } from './game/Tricks';
 import { ReplayPlayer, type ReplayEvent } from './game/Replay';
@@ -41,6 +40,7 @@ platform.start(
 let w = new World(venue);
 const hud = new Hud(document.getElementById('ui')!);
 loadPropModels('props/');
+loadPeople('people/');
 // baked voices (scripts/bake-audio.mjs) play under their subtitles, if they exist
 hud.voiceHook = (who, line, pan) => {
   const role = voiceRole(who);
