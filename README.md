@@ -17,9 +17,13 @@ The build is plain static files, about 12 MB, needs no network and carries no ke
 
 ### Controls
 
-- **Mouse:** move the show hand. Eyes follow what moves.
-- **Left click:** flash or flourish. **Right click:** present, open, reveal.
-- **Hold A:** take (palm) with the secret hand. **Hold S:** load. **Hold D:** ditch.
+Mouse or trackpad, no right click needed.
+
+- **Move:** the show hand. Eyes follow what moves.
+- **Click or F:** flash or flourish. **R or right click:** present, open, reveal.
+- **A:** take (palm) with the secret hand. **S:** load. **D:** ditch. One tap starts the move; tap it again to pull back.
+
+Every face in the house glows with what it watches: gold on your hands, blue on your face, red when it is on your secret. A label on your secret hand counts who would see a move right now and turns green when nobody would.
 - **Space:** patter. Every eye goes to your face for a moment. It wears thin if you lean on it.
 - **Q / E:** the gimmicks you bought: flash paper, a snap banger, a dove, the follow spot, an assistant.
 
@@ -45,7 +49,7 @@ Every baked file is made once, offline, by a script in `scripts/`, and ships as 
 | What | Made with | Where you see it |
 | --- | --- | --- |
 | 8 faces in 4 moods (calm, smile, gasp, frown) | fal: `fal-ai/flux/dev` for each calm face, `fal-ai/flux-pro/kontext` to edit the same face into each mood | Beside every whisper and heckle: the person who nearly caught you frowns, the heckler grins |
-| Theatre and cruise wallpaper, the wool on every outfit | fal: `fal-ai/flux/dev` | The walls of the Palace, the Grand and the Starfall Room, the cruise lounge, every coat in the house |
+| Theatre and cruise wallpaper | fal: `fal-ai/flux/dev` | The walls of the Palace, the Grand and the Starfall Room, the cruise lounge |
 | Cup, lemon, wand, knife and bullet | fal: `fal-ai/flux/dev` draws a studio photo, `fal-ai/trellis` turns it into a textured 3D model | On the table in every trick that uses them |
 | 51 spoken lines | ElevenLabs `eleven_multilingual_v2`, four voices | The stage manager, the magician's patter, hecklers, drunks and the whispers from people who nearly saw it |
 
