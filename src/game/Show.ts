@@ -88,6 +88,7 @@ export class Show {
           c.target = 1;
         }
         sfx.murmurLevel(0.3);
+        w.audience.applause = 1.1;
       });
       this.cue(4.2, () => {
         sfx.murmurLevel(0.12);
@@ -104,6 +105,8 @@ export class Show {
       sfx.murmurLevel(0.35);
       this.hud.sub('Stage manager', SM.youreOn, 2.0);
     });
+    // the house greets you as the curtain parts
+    this.cue(0.9, () => (w.audience.applause = 1.1));
     this.cue(1.6, () => {
       sfx.murmurLevel(0.12);
       this.hud.letterbox.classList.remove('on');
