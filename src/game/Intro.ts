@@ -497,7 +497,7 @@ export class Intro {
       const moved = w.showAim.distanceTo(this.lastAim);
       if (moved < 0.5) this.travel += moved;
       this.lastAim.copy(w.showAim);
-      if (STEPS[this.step].key === 'move' && this.travel > 1.6) this.markDone();
+      if (STEPS[this.step].key === 'move' && this.travel > 1.0) this.markDone();
       this.revealT = Math.max(0, this.revealT - dt);
       if (this.revealT === 0) {
         w.showOrient = 'rest';

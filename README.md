@@ -15,6 +15,10 @@ npm run preview    # serve dist/
 
 The build is plain static files, about 12 MB, needs no network and carries no keys.
 
+### The opening
+
+The game opens in the real room. You see the full house, then the magician in his top hat, then the faces of people daring him ("I can catch him. Just watch me."). Each line is voiced and pinned over the head that said it. Press Play and the magician stands on the left and walks you through five cards. You try each control on the spot while a live window shows the house reacting: move, talk, the secret hand, flash and reveal, and how you win. Then Start the show.
+
 ### Controls
 
 Mouse or trackpad, no right click needed.

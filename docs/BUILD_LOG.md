@@ -4,6 +4,11 @@ What worked at the end of each day, newest first.
 
 ## Dec 16 2026
 
+- **A real opening.** One click to enter, then a 20 second story in the live room: the full house, the magician, four voiced dares from the crowd pinned over their heads. Then the title and Play.
+- **The magician teaches you himself.** He stands on the left, presents five rule cards with his free hand, and you try each move while a live window shows the house's eyes react. Six new ElevenLabs lines.
+- **He has a face.** The domino mask read as a broken black bar up close; he now has eyes, arched brows, a waxed moustache and a smile.
+- **The crowd vanished on OpenGame.** The instanced seats were culled by a stale bounding sphere and a material rebuild on low quality. Both fixed; the full house draws at every quality.
+
 - **The first minute, rebuilt from the owner's first play.** No silent curtain and no rules card: the coin trick starts in about two seconds and teaches one plain step at a time, each step ticked off as you do it.
 - **Trackpad friendly.** A, S and D start on a tap and run on their own (tap again to pull back). F flashes and R reveals, so no right click is needed.
 - **You can see the gaze from the stage.** The beams pointed at the camera and vanished; now every face glows with what it watches: gold on your hands, blue on your face, red on your secret.
