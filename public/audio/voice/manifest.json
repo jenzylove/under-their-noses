@@ -102,6 +102,42 @@
   "line": "My uncle does that!"
  },
  {
+  "id": "heckler_ddki5k",
+  "file": "heckler_ddki5k.mp3",
+  "role": "heckler",
+  "line": "I can catch him. Just watch me."
+ },
+ {
+  "id": "crowd_kwoigo",
+  "file": "crowd_kwoigo.mp3",
+  "role": "crowd",
+  "line": "I know where the coin goes."
+ },
+ {
+  "id": "heckler_1h7emo0",
+  "file": "heckler_1h7emo0.mp3",
+  "role": "heckler",
+  "line": "Forget that hand. Watch the other one."
+ },
+ {
+  "id": "crowd_1crweeb",
+  "file": "crowd_1crweeb.mp3",
+  "role": "crowd",
+  "line": "Nobody fools me twice."
+ },
+ {
+  "id": "magician_5xyw1",
+  "file": "magician_5xyw1.mp3",
+  "role": "magician",
+  "line": "Good evening. Let me show you how we fool them."
+ },
+ {
+  "id": "magician_1xrszgo",
+  "file": "magician_1xrszgo.mp3",
+  "role": "magician",
+  "line": "Right under their noses. After you."
+ },
+ {
   "id": "crowd_7mvba6",
   "file": "crowd_7mvba6.mp3",
   "role": "crowd",
@@ -282,10 +318,10 @@
   "line": "Thirty drinkers. Their eyes wander, which helps until it doesn't."
  },
  {
-  "id": "stage_1hsmnlq",
-  "file": "stage_1hsmnlq.mp3",
+  "id": "stage_d5kkxi",
+  "file": "stage_d5kkxi.mp3",
   "role": "stage",
-  "line": "Kids watch anything bright, and they catch everything."
+  "line": "Kids watch anything bright, and they catch everything. Talk won't move them: bring a gimmick."
  },
  {
   "id": "stage_dcekfe",

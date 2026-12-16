@@ -82,6 +82,29 @@ export class Renderer {
     r.shadowMap.autoUpdate = auto;
   }
 
+  /** a second, plain view drawn into a box on top of the frame (CSS pixels) */
+  renderInset(scene: THREE.Scene, camera: THREE.PerspectiveCamera, box: { left: number; top: number; width: number; height: number }) {
+    const r = this.renderer;
+    const H = window.innerHeight;
+    const aspect = camera.aspect;
+    camera.aspect = box.width / box.height;
+    camera.updateProjectionMatrix();
+    const auto = r.shadowMap.autoUpdate;
+    r.shadowMap.autoUpdate = false;
+    r.setScissorTest(true);
+    r.setScissor(box.left, H - box.top - box.height, box.width, box.height);
+    r.setViewport(box.left, H - box.top - box.height, box.width, box.height);
+    r.autoClear = false;
+    r.clearDepth();
+    r.render(scene, camera);
+    r.autoClear = true;
+    r.setScissorTest(false);
+    r.setViewport(0, 0, window.innerWidth, H);
+    r.shadowMap.autoUpdate = auto;
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+  }
+
   private tick = 0;
   render(scene: THREE.Scene, camera: THREE.Camera, dt: number) {
     // shadows move slowly on a stage: refresh them every other frame

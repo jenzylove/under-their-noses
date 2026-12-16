@@ -248,19 +248,40 @@ export class Magician {
     nose.rotation.x = -Math.PI / 2 - 0.3;
     nose.position.set(0, 0.0, -0.105);
     h.add(nose);
-    // domino mask
-    const mask = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.022, 10, 32, Math.PI * 0.85), satin);
-    mask.rotation.set(Math.PI / 2, 0, Math.PI * 1.075 + Math.PI / 2);
-    mask.position.set(0, 0.03, 0.0);
-    mask.scale.set(1, 1, 0.9);
-    h.add(mask);
-    // waxed moustache
+    // eyes that look back at the house, arched brows, a waxed handlebar moustache
+    const white = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.25, emissive: 0x2a2620, emissiveIntensity: 0.4 });
+    const iris = new THREE.MeshStandardMaterial({ color: 0x1a0d06, roughness: 0.08 });
     for (const s of [-1, 1]) {
-      const m = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.0055, 6, 16, Math.PI * 0.9), satin);
-      m.position.set(s * 0.024, -0.038, -0.098);
-      m.rotation.set(0, 0, s > 0 ? Math.PI * 1.05 : -0.05 * Math.PI);
-      h.add(m);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.0165, 16, 12), white);
+      eye.scale.set(1.15, 0.8, 0.7);
+      eye.position.set(s * 0.036, 0.022, -0.09);
+      h.add(eye);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 12, 10), iris);
+      pupil.position.set(s * 0.035, 0.021, -0.1);
+      h.add(pupil);
+      const lid = new THREE.Mesh(new THREE.SphereGeometry(0.0175, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.42), skin);
+      lid.scale.set(1.18, 0.85, 0.75);
+      lid.position.set(s * 0.036, 0.024, -0.089);
+      lid.rotation.x = -0.35;
+      h.add(lid);
+      const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.0055, 0.03, 4, 8), hairMat);
+      brow.rotation.z = Math.PI / 2 + s * 0.28;
+      brow.position.set(s * 0.038, 0.052, -0.094);
+      h.add(brow);
+      const stache = new THREE.Mesh(new THREE.CapsuleGeometry(0.0075, 0.034, 4, 10), satin);
+      stache.rotation.z = Math.PI / 2 - s * 0.32;
+      stache.position.set(s * 0.024, -0.034, -0.1);
+      h.add(stache);
+      const curl = new THREE.Mesh(new THREE.TorusGeometry(0.009, 0.003, 6, 14, Math.PI * 1.3), satin);
+      curl.position.set(s * 0.05, -0.022, -0.092);
+      curl.rotation.set(0, s * 0.5, s > 0 ? -0.6 : Math.PI + 0.6);
+      h.add(curl);
     }
+    // a knowing smile under the moustache
+    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.0032, 6, 16, Math.PI * 0.8), new THREE.MeshBasicMaterial({ color: 0x3a1208 }));
+    smile.position.set(0, -0.046, -0.096);
+    smile.rotation.set(-0.2, 0, Math.PI * 1.1);
+    h.add(smile);
     this.jaw = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), new THREE.MeshBasicMaterial({ color: 0x1a0606 }));
     this.jaw.scale.set(1.6, 0.4, 0.5);
     this.jaw.position.set(0, -0.062, -0.094);

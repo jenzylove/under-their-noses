@@ -22,6 +22,7 @@ import { Clip } from './ui/Clip';
 import { Career, CAREER } from './game/Career';
 import { GreenRoom } from './ui/GreenRoom';
 import { GIMMICKS, type GimmickId } from './game/Gimmicks';
+import { Intro } from './game/Intro';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('gl') as HTMLCanvasElement;
@@ -48,6 +49,7 @@ hud.voiceHook = (who, line, pan) => {
 let show = new Show(w, hud, venue);
 
 let replay: ReplayPlayer | null = null;
+let intro: Intro | null = null;
 const rui = new ReplayUi(document.getElementById('ui')!);
 const clip = new Clip();
 
@@ -55,6 +57,7 @@ function fit() {
   r.resize();
   w.camera.aspect = innerWidth / innerHeight;
   w.camera.updateProjectionMatrix();
+  intro?.resize();
   if (replay) {
     replay.camera.aspect = innerWidth / innerHeight;
     replay.camera.updateProjectionMatrix();
@@ -75,6 +78,10 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
   sfx.start();
+  if (intro?.active) {
+    intro.click(e.button);
+    return;
+  }
   if (replay || show.state !== 'trick' || !show.perf) return;
   if (e.button === 0) show.perf.click();
   else if (e.button === 2) show.perf.rightClick();
@@ -82,6 +89,10 @@ canvas.addEventListener('pointerdown', (e) => {
 const KEYS: Record<string, SecretKey> = { KeyA: 'A', KeyS: 'S', KeyD: 'D' };
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
+  if (intro?.active) {
+    if (intro.key(e.code)) e.preventDefault();
+    return;
+  }
   if (replay || show.state !== 'trick' || !show.perf) return;
   if (e.code === 'Space') {
     e.preventDefault();
@@ -108,8 +119,8 @@ const table = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(TABLE_TOP + 0.07));
 const hit = new THREE.Vector3();
 const lo = new THREE.Vector3(-0.42, TABLE_TOP + 0.05, -0.62);
 const hi = new THREE.Vector3(0.52, 1.62, -0.06);
-function aim() {
-  ray.setFromCamera(mouse, w.camera);
+function aim(cam: THREE.Camera = w.camera) {
+  ray.setFromCamera(mouse, cam);
   if (ray.ray.intersectPlane(wall, hit) && hit.y > TABLE_TOP + 0.07) {
     w.showAim.copy(hit);
   } else if (ray.ray.intersectPlane(table, hit)) {
@@ -154,7 +165,7 @@ function playVenue(id: string, mode: 'tutorial' | 'venue') {
 
 function begin() {
   sfx.start();
-  sfx.loadVoices('audio/voice/');
+  if (!sfx.voices.size) sfx.loadVoices('audio/voice/');
   if (params.has('skip')) {
     show.slots = params.has('gimmicks') ? testSlots() : [...career.s.slots];
     show.open('skip');
@@ -280,10 +291,23 @@ function finishClip() {
   });
 }
 wire();
-if (params.has('skip')) {
-  hud.title.classList.add('hide');
-  begin();
-} else hud.showTitle(begin, Career.exists() && career.s.shows > 0 ? toGreenRoom : undefined);
+hud.title.classList.add('hide');
+if (params.has('skip')) begin();
+else {
+  // the opening: the house, the magician, the dares, the title, then he shows you how
+  const returning = Career.exists() && career.s.shows > 0;
+  intro = new Intro(w, document.getElementById('ui')!, hud, returning);
+  intro.resize();
+  if (returning) intro.onContinue = toGreenRoom;
+  intro.onPlay = () => {
+    intro = null;
+    if (returning) {
+      career.reset();
+      playVenue('palace', 'tutorial');
+    } else begin();
+  };
+  (window as any).__intro = intro;
+}
 
 // ---------------- loop ----------------
 let last = performance.now();
@@ -305,7 +329,8 @@ function step(raw: number) {
   const scale = show.perf?.timeScale() ?? 1;
   const dt = raw * scale;
   simT += dt;
-  aim();
+  if (intro?.active) intro.update(raw, mouse);
+  else aim();
   show.update(raw);
   w.sim.update(dt, w.buildTargets(), simT);
   w.update(dt);
@@ -347,10 +372,12 @@ function frame(now: number) {
   // rested by the page (poster, hidden tab): keep drawing, stop the clock, no backlog on return
   if (!platform.paused) step(raw);
   if (w.feed && frames % (r.q === 'low' ? 3 : 2) === 0) r.renderTo(w.feed.rt, w.scene, w.feed.cam, w.feed.screens);
-  r.render(w.scene, replay ? replay.camera : w.camera, raw);
+  r.render(w.scene, replay ? replay.camera : intro?.active ? intro.camera : w.camera, raw);
+  if (intro?.inset) r.renderInset(w.scene, intro.insetCam, intro.inset);
   if (replay && clip.active) clip.frame(canvas, clipLabel(), replay.circled, replay.circledAge);
   hud.setTags(replay ? [] : show.guide(), w.camera);
   hud.moveCursor(px.x, px.y, show.state !== 'trick' || !!replay);
+  hud.cursor.style.display = intro?.active ? 'none' : '';
   frames++;
   if (frames === 2) platform.ready();
   requestAnimationFrame(frame);

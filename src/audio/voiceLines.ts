@@ -57,3 +57,17 @@ export function voiceId(who: string, line: string) {
   }
   return `${voiceRole(who)}_${h.toString(36)}`;
 }
+
+/** the opening: the house tells you what you are in for, one voice at a time */
+export const HOUSE_DARES: { who: 'Someone in the crowd' | 'Heckler'; line: string }[] = [
+  { who: 'Heckler', line: 'I can catch him. Just watch me.' },
+  { who: 'Someone in the crowd', line: 'I know where the coin goes.' },
+  { who: 'Heckler', line: 'Forget that hand. Watch the other one.' },
+  { who: 'Someone in the crowd', line: 'Nobody fools me twice.' },
+];
+
+/** the magician, before the curtain: he shows you how it is done */
+export const BRIEF = {
+  hello: 'Good evening. Let me show you how we fool them.',
+  done: 'Right under their noses. After you.',
+};

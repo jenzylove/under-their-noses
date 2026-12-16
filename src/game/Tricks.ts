@@ -93,7 +93,7 @@ export const TRICKS: Record<string, TrickDef> = {
     pay: 40,
     beats: [
       {
-        prompt: 'You are the magician. Glowing eyes show where the crowd looks: gold means your hand. Move your hand around: the whole room follows it.',
+        prompt: 'Your first trick, for real now. Move your hand around and watch the gold eyes follow it.',
         keys: ['Move'],
         done: (p) => p.moved > 1.1 && p.t > 2.5,
       },
