@@ -6,7 +6,7 @@ import { TRICKS } from './Tricks';
 import * as THREE from 'three';
 import { Hud, type Tag } from '../ui/Hud';
 import { sfx } from '../audio/Sfx';
-import { SM, SHOUTS } from '../audio/voiceLines';
+import { SM, SHOUTS, whisperer } from '../audio/voiceLines';
 import { Recorder } from './Replay';
 import { GIMMICKS, type GimmickId } from './Gimmicks';
 
@@ -129,10 +129,12 @@ export class Show {
     p.onToast = (m, k) => this.hud.toast(m, k === 'warn' ? 'warn' : k ?? '');
     p.onMoment = (hd, sb, k, d) => this.hud.bigMoment(hd, sb, k, d);
     // the one who nearly saw it frowns at you; the heckler grins
-    p.onWhisper = (line, pan, who) => this.hud.sub('Someone in the crowd', line, 2.2, false, pan, { look: this.w.audience.look[who], mood: 3 });
+    p.onWhisper = (line, pan, who) => this.hud.sub(whisperer(this.w.sim.people[who].type, !!this.w.audience.castOf(who)?.woman), line, 2.2, false, pan, this.w.audience.face(who, 3));
     p.onSub = (who, line, d) => {
       const h = who === 'Heckler' && p.heckler >= 0 ? p.heckler : -1;
-      this.hud.sub(who, line, d, h >= 0, h >= 0 ? this.w.sim.people[h].eye.x / 6 : 0, h >= 0 ? { look: this.w.audience.look[h], mood: 1 } : undefined);
+      // a woman who catches you heckles in her own voice
+      const label = h >= 0 && this.w.audience.castOf(h)?.woman ? 'A heckler' : who;
+      this.hud.sub(label, line, d, h >= 0, h >= 0 ? this.w.sim.people[h].eye.x / 6 : 0, h >= 0 ? this.w.audience.face(h, 1) : undefined);
     };
     // kids never leave a shiny thing for a talking face: when they fill the house, a beat that
     // leans on talk points the player at the gimmicks instead (a dove or a banger pulls them)
@@ -358,7 +360,7 @@ export class Show {
       }
     }
     // every trick: how many eyes are on your hands right now, so you know when to move (only while a secret move is due)
-    const due = !p.def.beats || !!p.currentBeat?.keys?.some((k) => k === 'A' || k === 'S' || k === 'D');
+    const due = !p.def.beats || !!p.currentBeat?.keys?.some((k) => k === 'A' || k === 'S' || k === 'D' || k === 'Space');
     if (!first && p.state === 'setup' && due) {
       // sample the path the secret hand would take: from where it rests up to the show hand
       // holding a load, the next move usually carries it to its container
@@ -373,8 +375,9 @@ export class Show {
       const risk = this.risk;
       const safe = risk === 0;
       const face = w.magician.facePos(new THREE.Vector3());
-      const high = !safe && w.talking > 0 && show.distanceTo(face) < 0.55;
-      out.push({ id: 'secret', text: safe ? 'Safe now' : risk === 1 ? '1 still watching your hands' : `${risk} watching your hands`, sub: safe ? 'Make your secret move' : high ? 'Lower your show hand: it is too close to your face' : 'Talk or flash to pull them away', pos: secret, side: 'left', kind: safe ? 'good' : 'warn' });
+      // while you talk, a show hand held up near the face drags their eyes over the secret path
+      const high = !safe && w.talking > 0 && (show.distanceTo(face) < 0.55 || show.y > secret.y + 0.16);
+      out.push({ id: 'secret', text: safe ? 'Safe now' : risk === 1 ? '1 still watching your hands' : `${risk} watching your hands`, sub: safe ? 'Make your secret move' : high ? 'Bring your show hand down to the table' : 'Talk or flash to pull them away', pos: secret, side: 'left', kind: safe ? 'good' : 'warn' });
     }
     if (!first) return out;
     const b = p.beat;

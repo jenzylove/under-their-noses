@@ -144,6 +144,18 @@
   "line": "Wait. Did his other hand just move?"
  },
  {
+  "id": "woman_7mvba6",
+  "file": "woman_7mvba6.mp3",
+  "role": "woman",
+  "line": "Wait. Did his other hand just move?"
+ },
+ {
+  "id": "crowd_qz9eeu",
+  "file": "crowd_qz9eeu.mp3",
+  "role": "crowd",
+  "line": "Hang on, look at his left hand."
+ },
+ {
   "id": "woman_qz9eeu",
   "file": "woman_qz9eeu.mp3",
   "role": "woman",
@@ -180,6 +192,12 @@
   "line": "Oi. The other one. The OTHER one."
  },
  {
+  "id": "woman_1q1kpmb",
+  "file": "woman_1q1kpmb.mp3",
+  "role": "woman",
+  "line": "Oi. The other one. The OTHER one."
+ },
+ {
   "id": "filmer_1b0b0p3",
   "file": "filmer_1b0b0p3.mp3",
   "role": "filmer",
@@ -204,9 +222,21 @@
   "line": "It's in his OTHER hand! I saw it!"
  },
  {
+  "id": "woman_17mfgdt",
+  "file": "woman_17mfgdt.mp3",
+  "role": "woman",
+  "line": "It's in his OTHER hand! I saw it!"
+ },
+ {
   "id": "heckler_1ms2de8",
   "file": "heckler_1ms2de8.mp3",
   "role": "heckler",
+  "line": "Check his left hand! It never moved because it was hiding the coin!"
+ },
+ {
+  "id": "woman_1ms2de8",
+  "file": "woman_1ms2de8.mp3",
+  "role": "woman",
   "line": "Check his left hand! It never moved because it was hiding the coin!"
  },
  {
@@ -222,15 +252,33 @@
   "line": "He put it in the wallet himself! Right there, when he waved!"
  },
  {
+  "id": "woman_xe5wyv",
+  "file": "woman_xe5wyv.mp3",
+  "role": "woman",
+  "line": "He put it in the wallet himself! Right there, when he waved!"
+ },
+ {
   "id": "heckler_1pnyroo",
   "file": "heckler_1pnyroo.mp3",
   "role": "heckler",
   "line": "He slipped it under the cup on the right! I watched him do it!"
  },
  {
+  "id": "woman_1pnyroo",
+  "file": "woman_1pnyroo.mp3",
+  "role": "woman",
+  "line": "He slipped it under the cup on the right! I watched him do it!"
+ },
+ {
   "id": "heckler_zro0j3",
   "file": "heckler_zro0j3.mp3",
   "role": "heckler",
+  "line": "Play it back! I've got him pushing the card into the lemon!"
+ },
+ {
+  "id": "woman_zro0j3",
+  "file": "woman_zro0j3.mp3",
+  "role": "woman",
   "line": "Play it back! I've got him pushing the card into the lemon!"
  },
  {
@@ -246,9 +294,21 @@
   "line": "His other hand had it the whole time! Look under the table!"
  },
  {
+  "id": "woman_16ltv1p",
+  "file": "woman_16ltv1p.mp3",
+  "role": "woman",
+  "line": "His other hand had it the whole time! Look under the table!"
+ },
+ {
   "id": "heckler_1mx96k3",
   "file": "heckler_1mx96k3.mp3",
   "role": "heckler",
+  "line": "Those were already linked! He swapped them!"
+ },
+ {
+  "id": "woman_1mx96k3",
+  "file": "woman_1mx96k3.mp3",
+  "role": "woman",
   "line": "Those were already linked! He swapped them!"
  },
  {
@@ -264,15 +324,33 @@
   "line": "It's a second paper! He swapped the pieces!"
  },
  {
+  "id": "woman_1c3a79i",
+  "file": "woman_1c3a79i.mp3",
+  "role": "woman",
+  "line": "It's a second paper! He swapped the pieces!"
+ },
+ {
   "id": "heckler_14q8jva",
   "file": "heckler_14q8jva.mp3",
   "role": "heckler",
   "line": "It came from his other hand! From behind the table!"
  },
  {
+  "id": "woman_14q8jva",
+  "file": "woman_14q8jva.mp3",
+  "role": "woman",
+  "line": "It came from his other hand! From behind the table!"
+ },
+ {
   "id": "heckler_1ne6hsp",
   "file": "heckler_1ne6hsp.mp3",
   "role": "heckler",
+  "line": "There were two hankies! The red one went in his other hand!"
+ },
+ {
+  "id": "woman_1ne6hsp",
+  "file": "woman_1ne6hsp.mp3",
+  "role": "woman",
   "line": "There were two hankies! The red one went in his other hand!"
  },
  {
@@ -288,9 +366,21 @@
   "line": "There's a thread! I saw his other hand pull it!"
  },
  {
+  "id": "woman_15y31zf",
+  "file": "woman_15y31zf.mp3",
+  "role": "woman",
+  "line": "There's a thread! I saw his other hand pull it!"
+ },
+ {
   "id": "heckler_8cj36m",
   "file": "heckler_8cj36m.mp3",
   "role": "heckler",
+  "line": "He put it in his mouth before the shot! I saw him!"
+ },
+ {
+  "id": "woman_8cj36m",
+  "file": "woman_8cj36m.mp3",
+  "role": "woman",
   "line": "He put it in his mouth before the shot! I saw him!"
  },
  {

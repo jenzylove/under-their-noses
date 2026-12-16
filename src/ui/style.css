@@ -451,3 +451,9 @@ body.opening canvas#gl { cursor: default; }
 .cover { display: grid; place-items: center; }
 .cover span { font-family: var(--serif); font-style: italic; font-size: clamp(20px, 2vw, 30px); color: rgba(245, 236, 220, 0.7); animation: op-pulse 1.8s ease-in-out infinite; }
 .op-fine { text-shadow: 0 1px 10px #000, 0 0 2px #000; color: rgba(243, 234, 219, 0.72); }
+/* subtitles: the speaker's own face in a brass frame, the line on lacquer */
+.sub-face { background: radial-gradient(circle at 40% 35%, #4a2c1c, #160c08 70%); object-position: 50% 30%; border: 1.5px solid rgba(232, 199, 122, 0.7); box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.5), 0 6px 18px rgba(0, 0, 0, 0.6); }
+.sub-line { background: linear-gradient(180deg, rgba(30, 21, 16, 0.88), rgba(10, 7, 6, 0.82)); border: 1px solid rgba(232, 199, 122, 0.22); border-radius: 999px; padding: 8px 20px; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.sub-line.with-face { padding: 6px 22px 6px 6px; }
+.sub-line b { font-family: var(--sans); font-size: 0.72em; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; }
+.sub-line[data-mood='3'] .sub-face { border-color: #ff7a5e; box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.5), 0 0 18px rgba(255, 90, 60, 0.5); }

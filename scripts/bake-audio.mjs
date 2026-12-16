@@ -62,9 +62,14 @@ try {
   for (const l of V.SHOUTS) add('Someone in the crowd', l);
   for (const d of V.HOUSE_DARES) add(d.who, d.line);
   for (const l of Object.values(V.BRIEF)) add('You', l);
-  for (const l of Object.values(V.WHISPERS).flat()) add('Someone in the crowd', l);
+  for (const [type, ls] of Object.entries(V.WHISPERS))
+    for (const l of ls) {
+      add(V.whisperer(type, false), l);
+      if (type === 'casual' || type === 'drunk') add(V.whisperer(type, true), l);
+    }
   for (const t of Object.values(TRICKS)) {
     add('Heckler', t.heckle);
+    add('A heckler', t.heckle);
     for (const b of t.beats ?? []) add('Stage manager', b.whisper);
   }
   for (const v of makeVenues()) add(v.name, v.blurb);

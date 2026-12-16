@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { peopleModels, type PersonModel } from './People';
+import { CAST, peopleModels, type PersonModel } from './People';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SPOT_MAX, CONE_HALF, GazeSim, Person } from '../sim/Gaze';
 import { CrowdType } from '../game/venues';
@@ -541,8 +541,19 @@ export class AudienceView {
   private pLo: Uint8Array = new Uint8Array(0);
   /** legs for the ones on their feet */
   private legs: THREE.InstancedMesh | null = null;
+  /** who person i is in the cast, once the sculpted house is in */
+  castOf(i: number) {
+    return this.pv && i >= 0 && i < this.pVar.length ? CAST[this.pv[this.pVar[i]].model.id] ?? {} : null;
+  }
+
+  /** the portrait of person i, matching who they are in the seats */
+  face(i: number, mood: number) {
+    if (this.pv && i >= 0 && i < this.pVar.length) return { src: `people/faces/${this.pv[this.pVar[i]].model.id}.webp`, mood };
+    return { src: `art/faces/f${this.look[i]}-${mood}.webp`, mood };
+  }
+
   private buildPeople(models: PersonModel[]) {
-    const KIDS = new Set(['boy', 'girl', 'redhead']);
+    const KIDS = new Set(Object.keys(CAST).filter((k) => CAST[k].kid));
     const n = this.sim.size;
     this.pVar = new Int32Array(n);
     this.pSlot = new Int32Array(n);
@@ -556,7 +567,12 @@ export class AudienceView {
     for (let i = 0; i < n; i++) {
       const person = this.sim.people[i];
       // neighbours differ: a scrambled pick per seat
-      const pool = person.type === 'kid' && kids.length ? kids : grown.length ? grown : kids;
+      // some seats are someone in particular: the sceptic is always the sceptic
+      const named = (ids: string[]) => models.map((m, k) => (ids.includes(m.id) ? k : -1)).filter((k) => k >= 0);
+      const women = grown.filter((k) => CAST[models[k].id]?.woman);
+      const men = grown.filter((k) => !CAST[models[k].id]?.woman);
+      const byType = person.type === 'sceptic' ? named(['sceptic']) : person.type === 'rival' ? named(['linen']) : person.type === 'filmer' ? women : person.type === 'camera' ? men : [];
+      const pool = byType.length ? byType : person.type === 'kid' && kids.length ? kids : grown.length ? grown : kids;
       const v = pool[((i * 2654435761) >>> 0) % pool.length];
       this.pVar[i] = v;
       // past the first rows nobody sees the fine detail

@@ -232,8 +232,8 @@ export class Hud {
   /** plays the baked voice for a line, if there is one; returns its length */
   voiceHook: (who: string, line: string, pan: number) => number = () => 0;
 
-  /** face: a baked portrait (art/faces/f{look}-{mood}) of whoever speaks; left out when it is not there */
-  sub(who: string, line: string, dur = 2.4, heckle = false, pan = 0, face?: { look: number; mood: number }) {
+  /** face: a portrait of whoever speaks (their own sculpted face); left out when it is not there */
+  sub(who: string, line: string, dur = 2.4, heckle = false, pan = 0, face?: { src: string; mood: number }) {
     const spoken = this.voiceHook(who, line, pan);
     if (spoken > 0) dur = Math.max(dur, spoken + 0.5);
     const e = h('div', 'sub-line' + (heckle ? ' heckle' : ''), `<b>${esc(who)}</b>${esc(line)}`);
@@ -242,7 +242,8 @@ export class Hud {
       img.className = 'sub-face';
       img.alt = '';
       img.onerror = () => img.remove();
-      img.src = `art/faces/f${face.look}-${face.mood}.webp`;
+      img.src = face.src;
+      e.dataset.mood = String(face.mood);
       e.prepend(img);
       e.classList.add('with-face');
     }

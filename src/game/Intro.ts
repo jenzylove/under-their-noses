@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BODY_LAYER, ORIENT } from '../render/Magician';
 import { SECRET_HOME, type World } from './World';
 import { sfx } from '../audio/Sfx';
-import { BRIEF, HOUSE_DARES, PATTER, SM, voiceId } from '../audio/voiceLines';
+import { BRIEF, HOUSE_DARES, PATTER, SM, voiceId, voiceRole } from '../audio/voiceLines';
 
 /**
  * The opening, before any trick: the full house, the magician, the house daring
@@ -225,7 +225,7 @@ export class Intro {
 
   /** a voice from the house, pinned over the head that said it */
   private dare(who: string, line: string, i: number) {
-    const idx = this.pickFace(i);
+    const idx = this.pickFace(i, voiceRole(who, line));
     const el = document.createElement('div');
     el.className = 'op-bub' + (who === 'Heckler' ? ' hot' : '');
     el.textContent = line;
@@ -239,20 +239,29 @@ export class Intro {
   }
 
   /** someone in the front rows, near where the camera is looking */
-  private pickFace(i: number) {
+  private pickFace(i: number, role = 'crowd') {
+    const fits = (k: number) => {
+      const c = this.w.audience.castOf(k);
+      if (!c) return true;
+      if (c.kid) return false;
+      if (role === 'woman') return !!c.woman;
+      if (role === 'elder') return !c.woman && !!c.old;
+      return !c.woman;
+    };
     const people = this.w.sim.people;
     const x = this.look.x * 0.75;
     const row = [1, 0, 2, 1][i % 4];
     let best = 0;
     let bd = Infinity;
     people.forEach((p, k) => {
-      if (p.seat.row !== row || this.live.some((l) => l.idx === k)) return;
+      if (p.seat.row !== row || this.live.some((l) => l.idx === k) || !fits(k)) return;
       const d = Math.abs(p.seat.head.x - x);
       if (d < bd) {
         bd = d;
         best = k;
       }
     });
+    if (bd === Infinity) people.forEach((p, k) => (bd === Infinity && fits(k) && !this.live.some((l) => l.idx === k) ? ((best = k), (bd = 0)) : 0));
     return best;
   }
 

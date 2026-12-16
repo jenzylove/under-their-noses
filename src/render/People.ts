@@ -26,6 +26,13 @@ export interface PersonModel {
   hip: THREE.Vector3;
 }
 
+/** who each sculpted person is, so a voice lands on a face that fits it */
+export const CAST: Record<string, { woman?: boolean; kid?: boolean; old?: boolean }> = {
+  boy: { kid: true }, girl: { kid: true, woman: true }, redhead: { kid: true, woman: true },
+  cloche: { woman: true }, dowager: { woman: true, old: true }, emerald: { woman: true }, flower: { woman: true }, mustard: { woman: true },
+  elder: { old: true }, tweed: { old: true }, linen: {}, navy: {}, sceptic: {}, student: {},
+};
+
 let loaded: PersonModel[] | null = null;
 export const peopleModels = () => loaded;
 

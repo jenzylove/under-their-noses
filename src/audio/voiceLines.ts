@@ -43,15 +43,35 @@ export type VoiceRole = 'stage' | 'magician' | 'heckler' | 'crowd' | 'kid' | 'sc
 const CROWD_VOICE: Record<string, VoiceRole> = {
   'I know where the coin goes.': 'woman',
   'Nobody fools me twice.': 'elder',
-  'Hang on, look at his left hand.': 'woman',
 };
-for (const [type, role] of [['kid', 'kid'], ['sceptic', 'sceptic'], ['rival', 'rival'], ['camera', 'camera'], ['filmer', 'filmer']] as const) for (const l of WHISPERS[type]) CROWD_VOICE[l] = role;
+
+/** the label over a line from the house, and the voice that reads it */
+export const SPEAKERS: Record<string, VoiceRole> = {
+  'A woman in the crowd': 'woman',
+  'A heckler': 'woman',
+  'A child': 'kid',
+  'The sceptic': 'sceptic',
+  'A rival magician': 'rival',
+  'Camera crew': 'camera',
+  'Someone filming': 'filmer',
+};
+
+/** who says a whisper: by the kind of seat, and whether a woman sits in it */
+export function whisperer(type: string, woman: boolean) {
+  if (type === 'kid') return 'A child';
+  if (type === 'sceptic') return 'The sceptic';
+  if (type === 'rival') return 'A rival magician';
+  if (type === 'camera') return 'Camera crew';
+  if (type === 'filmer') return 'Someone filming';
+  return woman ? 'A woman in the crowd' : 'Someone in the crowd';
+}
 
 /** who speaks a subtitle; venue intros are read by the stage manager */
 export function voiceRole(who: string, line = ''): VoiceRole {
   if (who === 'You') return 'magician';
   if (who === 'Heckler') return 'heckler';
   if (who === 'Someone in the crowd') return CROWD_VOICE[line.trim()] ?? 'crowd';
+  if (SPEAKERS[who]) return SPEAKERS[who];
   return 'stage';
 }
 
