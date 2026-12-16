@@ -231,3 +231,95 @@ export function damask(base = '#3a0c10', ink = 'rgba(255,150,120,0.10)', gilt = 
   t.anisotropy = 8;
   return t;
 }
+
+/**
+ * A tangent space normal map for woven cloth: a fine twill of over and under threads with a
+ * little slub, so gloves, sleeves and velvet catch light like fabric instead of plastic.
+ */
+export function weave(size = 256, threads = 48, seed = 3, pile = 0) {
+  const R = rng(seed);
+  const h = new Float32Array(size * size);
+  const slubX = Array.from({ length: threads }, () => 0.75 + R() * 0.5);
+  const slubY = Array.from({ length: threads }, () => 0.75 + R() * 0.5);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = (x / size) * threads;
+      const v = (y / size) * threads;
+      const iu = Math.floor(u);
+      const iv = Math.floor(v);
+      const fu = u - iu;
+      const fv = v - iv;
+      // twill: the warp floats over two wefts, stepping one each row
+      const over = ((iu + iv) % 4) < 2;
+      const warp = Math.sin(fu * Math.PI) * slubX[iu % threads];
+      const weft = Math.sin(fv * Math.PI) * slubY[iv % threads];
+      let hv = over ? 0.6 * warp + 0.25 * weft : 0.25 * warp + 0.6 * weft;
+      if (pile) hv = hv * (1 - pile) + R() * pile;
+      h[y * size + x] = hv;
+    }
+  }
+  const { c, g } = canvas(size, size);
+  const img = g.createImageData(size, size);
+  const at = (x: number, y: number) => h[((y + size) % size) * size + ((x + size) % size)];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (at(x + 1, y) - at(x - 1, y)) * 2.2;
+      const dy = (at(x, y + 1) - at(x, y - 1)) * 2.2;
+      const l = Math.hypot(dx, dy, 1);
+      const i = (y * size + x) * 4;
+      img.data[i] = (-dx / l * 0.5 + 0.5) * 255;
+      img.data[i + 1] = (dy / l * 0.5 + 0.5) * 255;
+      img.data[i + 2] = (1 / l * 0.5 + 0.5) * 255;
+      img.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** A phone held up to film, seen from the stage: its back, a camera bump, the torch on and a screen glow round the edge. */
+export function phoneScreen() {
+  const { c, g } = canvas(96, 180);
+  const edge = g.createLinearGradient(0, 0, 96, 180);
+  edge.addColorStop(0, '#9fb8ff');
+  edge.addColorStop(1, '#6d86d8');
+  g.fillStyle = edge;
+  g.fillRect(0, 0, 96, 180);
+  const back = g.createLinearGradient(0, 0, 96, 180);
+  back.addColorStop(0, '#2a2b30');
+  back.addColorStop(1, '#121216');
+  g.fillStyle = back;
+  g.beginPath();
+  g.roundRect(4, 4, 88, 172, 12);
+  g.fill();
+  g.fillStyle = '#0a0a0c';
+  g.beginPath();
+  g.roundRect(10, 10, 40, 44, 10);
+  g.fill();
+  for (const [cx, cy] of [[22, 22], [22, 42], [38, 32]]) {
+    g.fillStyle = '#1c1f2a';
+    g.beginPath();
+    g.arc(cx, cy, 7, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#05060a';
+    g.beginPath();
+    g.arc(cx, cy, 4, 0, Math.PI * 2);
+    g.fill();
+  }
+  const torch = g.createRadialGradient(40, 16, 0, 40, 16, 9);
+  torch.addColorStop(0, '#ffffff');
+  torch.addColorStop(0.4, '#fff4dc');
+  torch.addColorStop(1, 'rgba(255,240,210,0)');
+  g.fillStyle = torch;
+  g.fillRect(28, 4, 24, 24);
+  g.fillStyle = 'rgba(255,255,255,0.08)';
+  g.beginPath();
+  g.arc(48, 110, 12, 0, Math.PI * 2);
+  g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}

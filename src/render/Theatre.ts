@@ -185,7 +185,11 @@ export class Theatre {
     });
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x2a140c, roughness: 0.55 });
     const glow = new THREE.MeshBasicMaterial({ color: 0xffd9a0 });
-    const shade = new THREE.MeshStandardMaterial({ color: 0xf0c890, emissive: 0xff9a40, emissiveIntensity: 1.2, roughness: 0.6, side: THREE.DoubleSide });
+    // frosted tulip glass, lit from inside: hot at the throat, cooler at the lip
+    const shade = new THREE.MeshPhysicalMaterial({ color: 0x6a3a1c, emissive: 0xffa858, emissiveIntensity: 0.9, roughness: 0.35, transmission: 0, clearcoat: 1, clearcoatRoughness: 0.2, side: THREE.DoubleSide });
+    const tulip = new THREE.LatheGeometry([[0.012, 0], [0.03, 0.01], [0.05, 0.04], [0.068, 0.085], [0.078, 0.13], [0.082, 0.145], [0.078, 0.15]].map(([x, y]) => new THREE.Vector2(x, y)), 24);
+    const plate = new THREE.LatheGeometry([[0, 0], [0.05, 0], [0.058, 0.01], [0.05, 0.02], [0.03, 0.028], [0, 0.03]].map(([x, y]) => new THREE.Vector2(x, y)), 20).rotateX(-Math.PI / 2);
+    const curl = new THREE.TorusGeometry(0.07, 0.009, 8, 24, Math.PI * 1.1);
     const halo = radialSprite(64, 'rgba(255,190,120,0.55)', 'rgba(255,150,80,0)');
     const haloMat = new THREE.SpriteMaterial({ map: halo, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
     const X = 5.2;
@@ -234,12 +238,19 @@ export class Theatre {
       // sconces between the boxes, with their light on the paper
       for (const sz of [-3.0, -6.2, -9.4, -12.6]) {
         const sc = new THREE.Group();
-        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 6), gold);
-        arm.rotation.x = Math.PI / 2;
-        arm.position.z = -0.11;
+        const back = new THREE.Mesh(plate, gold);
+        back.scale.set(1, 1.6, 1);
+        sc.add(back);
+        // a swan neck arm curling out and up from the plate
+        const arm = new THREE.Mesh(curl, gold);
+        arm.rotation.y = Math.PI / 2;
+        arm.position.set(0, 0.0, -0.08);
         sc.add(arm);
-        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.05, 0.14, 16, 1, true), shade);
-        cup.position.set(0, 0.08, -0.22);
+        const cupBrass = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.014, 0.03, 12), gold);
+        cupBrass.position.set(0, 0.06, -0.16);
+        sc.add(cupBrass);
+        const cup = new THREE.Mesh(tulip, shade);
+        cup.position.set(0, 0.075, -0.16);
         sc.add(cup);
         const sp = new THREE.Sprite(haloMat);
         sp.scale.set(1.3, 1.5, 1);
@@ -301,15 +312,16 @@ export class Theatre {
       r.y = st.head.y;
       rows.set(st.row, r);
     }
-    const stepGeo = new THREE.BoxGeometry(0.12, 0.04, 0.03);
-    const stepMat = new THREE.MeshBasicMaterial({ color: 0xffc888 });
+    const stepGeo = new THREE.BoxGeometry(0.09, 0.025, 0.02);
+    const stepMat = new THREE.MeshBasicMaterial({ color: 0xb07a40 });
+    const stepHalo = new THREE.SpriteMaterial({ map: halo, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.35 });
     for (const r of rows.values()) {
       for (const x of [r.min - 0.5, r.max + 0.5]) {
         const lamp = new THREE.Mesh(stepGeo, stepMat);
         lamp.position.set(x, r.y - 1.05, r.z + 0.05);
         g.add(lamp);
-        const sp = new THREE.Sprite(haloMat);
-        sp.scale.set(0.7, 0.35, 1);
+        const sp = new THREE.Sprite(stepHalo);
+        sp.scale.set(0.32, 0.14, 1);
         sp.position.set(x, r.y - 1.1, r.z + 0.1);
         g.add(sp);
       }
@@ -325,20 +337,29 @@ export class Theatre {
   }
 
   private addFootlights(g: THREE.Group) {
+    // a sunken brass trough along the stage lip: each lamp a ribbed amber lens under a scalloped hood
     const n = 18;
-    const bulb = new THREE.SphereGeometry(0.02, 10, 8);
-    const inst = new THREE.InstancedMesh(bulb, new THREE.MeshBasicMaterial({ color: 0xc88848 }), n);
+    const lens = new THREE.SphereGeometry(0.03, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.55, 1);
+    const inst = new THREE.InstancedMesh(lens, new THREE.MeshBasicMaterial({ color: 0xffb860, toneMapped: false }), n);
+    const brass = new THREE.MeshStandardMaterial({ color: 0x6a4a22, metalness: 0.85, roughness: 0.35 });
+    const hoodGeo = new THREE.SphereGeometry(0.06, 18, 8, Math.PI, Math.PI, 0, Math.PI / 2).scale(1, 0.8, 0.9);
+    const hoods = new THREE.InstancedMesh(hoodGeo, brass, n);
     const m = new THREE.Matrix4();
     for (let i = 0; i < n; i++) {
-      m.makeTranslation(-4 + (i / (n - 1)) * 8, 0.04, -1.5);
+      const x = -4 + (i / (n - 1)) * 8;
+      m.makeTranslation(x, 0.035, -1.5);
       inst.setMatrixAt(i, m);
+      m.makeTranslation(x, 0.04, -1.52);
+      hoods.setMatrixAt(i, m);
     }
     this.footlights = inst;
-    g.add(inst);
-    // hoods
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.08, 0.14), new THREE.MeshStandardMaterial({ color: 0x0c0808, roughness: 0.6 }));
-    hood.position.set(0, 0.08, -1.58);
-    g.add(hood);
+    g.add(inst, hoods);
+    const trough = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.05, 0.16), new THREE.MeshStandardMaterial({ color: 0x0c0806, roughness: 0.5 }));
+    trough.position.set(0, 0.02, -1.52);
+    g.add(trough);
+    const lip = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 8.4, 8).rotateZ(Math.PI / 2), brass);
+    lip.position.set(0, 0.05, -1.44);
+    g.add(lip);
   }
 
   private makeTable(gold: THREE.Material) {

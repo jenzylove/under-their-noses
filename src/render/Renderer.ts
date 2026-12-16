@@ -30,7 +30,7 @@ export class Renderer {
     this.composer = new EffectComposer(this.renderer, { frameBufferType: THREE.UnsignedByteType });
     this.renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
     this.composer.addPass(this.renderPass);
-    this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.62, luminanceSmoothing: 0.25, intensity: 1.35, radius: 0.72 });
+    this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 0.74, luminanceSmoothing: 0.2, intensity: 1.35, radius: 0.72 });
     this.vignette = new VignetteEffect({ offset: 0.28, darkness: 0.78 });
     const noise = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: false });
     noise.blendMode.opacity.value = 0.11;

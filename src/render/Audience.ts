@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { CAST, peopleModels, type PersonModel } from './People';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { weave, phoneScreen } from './textures';
 import { SPOT_MAX, CONE_HALF, GazeSim, Person } from '../sim/Gaze';
 import { CrowdType } from '../game/venues';
 import { rng, clamp } from '../util';
@@ -334,7 +336,7 @@ export class AudienceView {
 
     // phones held up by filmers
     const filmers = sim.people.filter((p) => p.type === 'filmer').length;
-    this.phones = new THREE.InstancedMesh(new THREE.BoxGeometry(0.075, 0.14, 0.008), new THREE.MeshBasicMaterial({ color: 0xbfd8ff, toneMapped: false }), Math.max(1, filmers));
+    this.phones = new THREE.InstancedMesh(new THREE.BoxGeometry(0.075, 0.14, 0.008), new THREE.MeshBasicMaterial({ map: phoneScreen(), toneMapped: false }), Math.max(1, filmers));
     this.phones.count = filmers;
     // crew cameras: a dark body with a lens barrel, shoulder height
     const crew = sim.people.filter((p) => p.type === 'camera').length;
@@ -351,13 +353,20 @@ export class AudienceView {
     this.bob = new Float32Array(n).map(() => R() * 10);
 
     if (showSeats) {
+      // tufted velvet stalls: a padded back curved to the sitter, a deep cushion and rolled arms
+      const back = new RoundedBoxGeometry(0.5, 0.64, 0.1, 3, 0.045);
+      const bp = back.attributes.position;
+      for (let k = 0; k < bp.count; k++) bp.setZ(k, bp.getZ(k) + 0.05 * (bp.getX(k) / 0.25) ** 2);
+      back.computeVertexNormals();
       const seatGeo = mergeGeometries([
-        new THREE.BoxGeometry(0.5, 0.62, 0.08, 1, 1, 1).translate(0, 0.0, -0.12),
-        new THREE.BoxGeometry(0.5, 0.1, 0.45).translate(0, -0.33, 0.06),
-        new THREE.BoxGeometry(0.05, 0.05, 0.4).translate(0.255, -0.12, 0.04),
-        new THREE.BoxGeometry(0.05, 0.05, 0.4).translate(-0.255, -0.12, 0.04),
+        back.translate(0, 0.0, -0.13),
+        new RoundedBoxGeometry(0.48, 0.12, 0.46, 3, 0.05).translate(0, -0.33, 0.06),
+        new RoundedBoxGeometry(0.06, 0.07, 0.42, 2, 0.028).translate(0.262, -0.13, 0.03),
+        new RoundedBoxGeometry(0.06, 0.07, 0.42, 2, 0.028).translate(-0.262, -0.13, 0.03),
       ])!;
-      this.seats = new THREE.InstancedMesh(seatGeo, new THREE.MeshPhysicalMaterial({ color: 0x5a0a16, roughness: 0.85, sheen: 1, sheenColor: new THREE.Color(0xc04050) }), n);
+      const plush = weave(128, 40, 5, 0.55);
+      plush.repeat.set(2, 2);
+      this.seats = new THREE.InstancedMesh(seatGeo, new THREE.MeshPhysicalMaterial({ color: 0x4a0812, roughness: 0.9, normalMap: plush, normalScale: new THREE.Vector2(0.6, 0.6), sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color(0xd0505e) }), n);
       const m = new THREE.Matrix4();
       for (let i = 0; i < n; i++) {
         const s = sim.people[i].seat;

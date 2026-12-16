@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Glove } from './Hand';
 import { SpringVec3, damp, noise1 } from '../util';
 import { MAGICIAN_POS } from './Theatre';
+import { weave } from './textures';
 
 export const BODY_LAYER = 1;
 
@@ -83,12 +84,17 @@ export class Magician {
   jaw: THREE.Mesh;
 
   constructor() {
-    const glove = new THREE.MeshPhysicalMaterial({ color: 0xb9b2a4, roughness: 0.85, sheen: 0.25, sheenColor: new THREE.Color(0xffffff), sheenRoughness: 0.6 });
-    const seam = new THREE.MeshStandardMaterial({ color: 0x9a9286, roughness: 0.9 });
+    // cotton stage gloves: warm ivory, matte, with a fine twill that catches the key light
+    const cotton = weave(256, 64, 7);
+    cotton.repeat.set(3, 3);
+    const glove = new THREE.MeshPhysicalMaterial({ color: 0xa39a88, roughness: 0.92, normalMap: cotton, normalScale: new THREE.Vector2(0.55, 0.55), sheen: 0.5, sheenColor: new THREE.Color(0xfff1da), sheenRoughness: 0.8, specularIntensity: 0.25 });
+    const seam = new THREE.MeshStandardMaterial({ color: 0x7e7668, roughness: 0.95, normalMap: cotton, normalScale: new THREE.Vector2(0.8, 0.8) });
     const tux = new THREE.MeshPhysicalMaterial({ color: 0x040406, roughness: 0.8, sheen: 0.12, sheenColor: new THREE.Color(0x202036), sheenRoughness: 0.7 });
     const satin = new THREE.MeshPhysicalMaterial({ color: 0x07070a, roughness: 0.25, clearcoat: 0.6 });
     // the sleeves are always in your view: deep black wool with a cool sheen at the edges
-    const sleeveMat = new THREE.MeshPhysicalMaterial({ color: 0x010102, roughness: 0.7, sheen: 0.45, sheenColor: new THREE.Color(0x24263a), sheenRoughness: 0.4, specularIntensity: 0.12 });
+    const wool = weave(256, 90, 11, 0.25);
+    wool.repeat.set(4, 6);
+    const sleeveMat = new THREE.MeshPhysicalMaterial({ color: 0x010102, roughness: 0.7, normalMap: wool, normalScale: new THREE.Vector2(0.7, 0.7), sheen: 0.45, sheenColor: new THREE.Color(0x24263a), sheenRoughness: 0.4, specularIntensity: 0.12 });
     const shirt = new THREE.MeshStandardMaterial({ color: 0xece8e0, roughness: 0.6 });
     const skin = new THREE.MeshPhysicalMaterial({ color: 0x8a5a40, roughness: 0.55, sheen: 0.3, sheenColor: new THREE.Color(0xff9a7a), emissive: 0x2a160e, emissiveIntensity: 0.5 });
 
