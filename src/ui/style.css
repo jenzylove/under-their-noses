@@ -73,7 +73,7 @@ canvas#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: blo
 .secret .lbl { font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-dim); }
 
 /* ---------- toasts ---------- */
-.toasts { position: absolute; left: 50%; top: 17vh; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.toasts { position: absolute; left: 50%; top: max(28vh, 200px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .toast { font-size: 13px; letter-spacing: 0.04em; padding: 8px 16px; border-radius: 999px; background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(255, 255, 255, 0.12); opacity: 0; transform: translateY(-6px); transition: opacity 0.3s, transform 0.3s; }
 .toast.on { opacity: 1; transform: none; }
 .toast.bad { border-color: rgba(255, 74, 58, 0.6); color: #ffd2cc; }
@@ -337,3 +337,16 @@ body.replaying #ui .trick, body.replaying #ui .house, body.replaying #ui .prompt
 .intro .goal span { display: block; font-family: var(--sans); font-size: 10px; font-weight: 600; letter-spacing: 0.3em; text-transform: uppercase; color: var(--red-ink); margin-bottom: 4px; }
 .intro .btn.primary { background: var(--ink-p); color: var(--paper); border-color: var(--ink-p); padding: 14px 30px; }
 body.replaying #ui .tags { opacity: 0; }
+
+/* a finished step: a gold tick that pops under the prompt */
+.tick { position: absolute; left: 50%; top: max(24vh, 170px); transform: translate(-50%, 0) scale(0.4); font-size: 54px; color: #f3d48a; text-shadow: 0 0 24px rgba(243, 212, 138, 0.8); opacity: 0; transition: transform 0.35s cubic-bezier(0.2, 1.6, 0.4, 1), opacity 0.35s; pointer-events: none; }
+.tick.on { opacity: 1; transform: translate(-50%, 0) scale(1); animation: tickout 0.9s forwards; }
+@keyframes tickout { 0%, 55% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -20px) scale(1.1); } }
+
+/* the big beat: THEY GASP, ROW 3 SAW THAT */
+.moment { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(0.7); text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.5s cubic-bezier(0.2, 1.5, 0.4, 1); white-space: nowrap; }
+.moment.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.moment .hd { font-family: var(--serif); font-style: italic; font-size: clamp(56px, 8vw, 132px); line-height: 1; color: #fff3d6; text-shadow: 0 0 40px rgba(255, 200, 110, 0.75), 0 6px 30px rgba(0, 0, 0, 0.9); }
+.moment .sb { margin-top: 14px; font-size: clamp(14px, 1.2vw, 20px); letter-spacing: 0.22em; text-transform: uppercase; color: #f3d48a; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95); }
+.moment.bad .hd { color: #ffd9d2; text-shadow: 0 0 40px rgba(255, 60, 40, 0.8), 0 6px 30px rgba(0, 0, 0, 0.9); }
+.moment.bad .sb { color: #ff9a8a; }

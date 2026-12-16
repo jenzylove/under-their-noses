@@ -88,6 +88,9 @@ addEventListener('keydown', (e) => {
     show.perf.patter();
   } else if (e.code === 'KeyQ') show.useGimmick(0);
   else if (e.code === 'KeyE') show.useGimmick(1);
+  // a trackpad has no easy right click: F flashes, R reveals
+  else if (e.code === 'KeyF') show.perf.click();
+  else if (e.code === 'KeyR') show.perf.rightClick();
   else if (KEYS[e.code]) show.perf.keyDown(KEYS[e.code]);
 });
 addEventListener('keyup', (e) => {

@@ -94,22 +94,19 @@ export class Show {
       });
       return;
     }
-    this.cue(1.2, () => this.hud.fadeFromBlack(true));
-    this.cue(2.4, () => this.hud.sub('Stage manager', SM.fullHouse, 2.4));
-    this.cue(4.4, () => {
+    // straight in: the curtain goes up at once and the first trick teaches itself, one step at a time
+    this.cue(0.2, () => this.hud.fadeFromBlack(true));
+    this.cue(0.4, () => {
       sfx.curtain();
       if (c) c.target = 1;
       sfx.murmurLevel(0.35);
-    });
-    this.cue(5.4, () => {
       this.hud.sub('Stage manager', SM.youreOn, 2.0);
     });
-    this.cue(6.6, () => {
+    this.cue(1.6, () => {
       sfx.murmurLevel(0.12);
       this.hud.letterbox.classList.remove('on');
-      // the house is lit and waiting: explain the game once, over the real room
       this.teaching = true;
-      this.hud.showIntro(() => this.startTrick(0));
+      this.startTrick(0);
     });
   }
 
@@ -125,6 +122,7 @@ export class Show {
     this.w.sim.watchfulness = 1 + this.fails * 0.25;
     const p = new Performance(this.w, def);
     p.onToast = (m, k) => this.hud.toast(m, k === 'warn' ? 'warn' : k ?? '');
+    p.onMoment = (hd, sb, k, d) => this.hud.bigMoment(hd, sb, k, d);
     // the one who nearly saw it frowns at you; the heckler grins
     p.onWhisper = (line, pan, who) => this.hud.sub('Someone in the crowd', line, 2.2, false, pan, { look: this.w.audience.look[who], mood: 3 });
     p.onSub = (who, line, d) => {
@@ -136,9 +134,14 @@ export class Show {
     const people = this.w.sim.people;
     const kids = people.filter((x) => x.type === 'kid').length / Math.max(1, people.length);
     let kidHint = false;
-    p.onBeat = (b) => {
+    p.onBeat = (b, n) => {
+      // every finished step says so
+      if (n > 0 && p.state === 'setup') {
+        sfx.ting(1.2);
+        this.hud.stepDone();
+      }
       if (b) {
-        const secret = b.keys?.some((k) => /^Hold [AS]$/.test(k));
+        const secret = b.keys?.some((k) => /^[AS]$/.test(k));
         const forKids = kids >= 0.4 && !!secret;
         const has = this.slots.some(Boolean);
         const prompt = forKids
@@ -235,7 +238,11 @@ export class Show {
         this.state = 'result';
         this.hud.setSecret(null, 0);
         this.hud.setPrompt(null);
-        const delay = p.result.reason === 'heckled' ? 3.4 : 1.6;
+        const r = p.result;
+        if (r.reason === 'landed') this.hud.bigMoment(r.share > 0.85 ? 'They gasp!' : 'It lands!', `${r.amazed} of ${r.size} amazed`, 'good', 2.3);
+        else if (r.reason === 'fumble') this.hud.bigMoment('Fumbled', p.def.fumble, 'bad', 1.6);
+        else if (r.reason === 'flat') this.hud.bigMoment('It falls flat', `only ${r.amazed} of ${r.size} amazed`, 'bad', 1.6);
+        const delay = r.reason === 'heckled' ? 3.4 : r.reason === 'landed' ? 2.6 : 1.8;
         this.recorder.finishSoon(delay + 0.4);
         this.cue(delay, () => this.showResult());
       }
@@ -272,7 +279,7 @@ export class Show {
         ? def.effect
         : r.reason === 'heckled'
           ? tutorial
-            ? 'Three people saw your secret hand take the coin. Bring your show hand down to the table and keep it still, tap Space so every line jumps to your face, then hold A while they look up.'
+            ? 'Three people saw your other hand take the coin. Press Space first so every line jumps to your face, then press A while they look up.'
             : 'Three people caught the move. One of them explained it to everyone.'
           : r.reason === 'fumble'
             ? def.fumble
@@ -325,13 +332,13 @@ export class Show {
     const first = this.teaching && this.idx === 0;
     if (p.action) {
       const n = w.sim.seeing;
-      out.push({ id: 'secret', text: n ? `${n} ${n === 1 ? 'person sees' : 'people see'} this` : 'Nobody sees this hand', sub: n ? 'Let go and draw their eyes away' : 'Keep holding', pos: secret, side: 'left', kind: n ? 'warn' : 'good' });
+      out.push({ id: 'secret', text: n ? `${n} ${n === 1 ? 'person sees' : 'people see'} this` : 'Nobody sees this hand', sub: n ? 'Press it again to pull back' : 'Keep going', pos: secret, side: 'left', kind: n ? 'warn' : 'good' });
       return out;
     }
     if (!first) return out;
     const b = p.beat;
-    if (b <= 1) out.push({ id: 'show', text: 'Your show hand', sub: 'Mouse · they watch it', pos: show, side: 'right' });
-    if (b <= 3) out.push({ id: 'secret', text: 'Your secret hand', sub: 'Hold A, S, D · keep it in the dark', pos: secret, side: 'left' });
+    if (b <= 1) out.push({ id: 'show', text: 'Your show hand', sub: 'Move it · they watch it', pos: show, side: 'right' });
+    if (b <= 3) out.push({ id: 'secret', text: 'Your secret hand', sub: 'A, S, D · keep it out of the lines', pos: secret, side: 'left' });
     if (b === 1 || b === 3) {
       const coin = w.objects.get('coin');
       if (coin) out.push({ id: 'coin', text: 'The coin', sub: b === 1 ? 'Click: make them all see it' : 'Your secret hand takes it', pos: coin.mesh.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.03, 0)), side: 'up' });

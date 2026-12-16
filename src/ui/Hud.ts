@@ -34,6 +34,7 @@ export class Hud {
   gimmicks = h('div', 'gimmicks');
   tags = h('div', 'tags');
   intro = h('div', 'intro');
+  moment = h('div', 'moment');
   private tagEls = new Map<string, HTMLElement>();
   private watchBar!: HTMLElement;
   private setupBar!: HTMLElement;
@@ -43,7 +44,7 @@ export class Hud {
 
   constructor(root: HTMLElement) {
     this.root = root;
-    root.append(this.letterbox, this.tags, this.trick, this.house, this.gimmicks, this.prompt, this.subs, this.secret, this.toasts, this.result, this.intro, this.black, this.title, this.cursor);
+    root.append(this.letterbox, this.tags, this.trick, this.house, this.gimmicks, this.prompt, this.subs, this.secret, this.toasts, this.moment, this.result, this.intro, this.black, this.title, this.cursor);
     this.house.innerHTML = `
       <div class="hd">The house</div>
       <div class="row"><span>Watching your show hand</span><span class="w">0%</span></div>
@@ -71,7 +72,7 @@ export class Hud {
       <h1>Under Their Noses</h1>
       <div class="sub">Every eye in the house is a beam of light. Work in the dark between them.</div>
       ${onContinue ? '<button class="go click cont">Back to the green room</button><button class="again click">Start from the first night</button>' : '<button class="go click">Take the stage</button>'}
-      <div class="fine">Mouse · click · right-click · Space · hold A S D · Q E · best with sound<span class="made">Faces, walls and props made with fal · Voices by ElevenLabs</span></div>`;
+      <div class="fine">Mouse or trackpad · click or F · R · Space · A S D · Q E · best with sound<span class="made">Faces, walls and props made with fal · Voices by ElevenLabs</span></div>`;
     this.title.classList.remove('hide');
     const hide = () => this.title.classList.add('hide');
     if (onContinue) {
@@ -213,7 +214,7 @@ export class Hud {
           <div class="col">
             <svg viewBox="0 0 120 70"><g class="ink dim"><path d="M76 58V30c0-4-6-4-6 0v-14c0-4-6-4-6 0v12c0-4-6-4-6 0v4c0-4-6-4-6 0v14c0 8 4 12 12 12h6c4 0 6-2 6-6Z"/></g><circle class="coin" cx="62" cy="40" r="6"/><path class="beam" d="M4 8 L30 16 M116 8 L100 16"/></svg>
             <b>Your left hand works in secret.</b>
-            <p>Hold A, S or D for the sneaky part. Do it where no line lands. If three people see it, someone heckles.</p>
+            <p>Press A, S or D for the sneaky part. Do it where no line lands. If three people see it, someone heckles.</p>
           </div>
         </div>
         <div class="goal"><span>To land a trick</span>Six in ten of them must see the set-up, then see the reveal, and never see the secret.</div>
@@ -254,6 +255,25 @@ export class Hud {
       setTimeout(() => wrap.remove(), 300);
     }, dur * 1000);
   }
+
+  /** a finished step: the prompt flashes a tick before the next one */
+  stepDone() {
+    const e = h('div', 'tick', '✓');
+    this.root.append(e);
+    requestAnimationFrame(() => e.classList.add('on'));
+    setTimeout(() => e.remove(), 900);
+  }
+
+  /** the big beat in the middle of the screen: a gasp, a catch */
+  bigMoment(head: string, sub: string, kind: 'good' | 'bad', dur = 1.8) {
+    this.moment.className = 'moment ' + kind;
+    this.moment.innerHTML = `<div class="hd">${esc(head)}</div>${sub ? `<div class="sb">${esc(sub)}</div>` : ''}`;
+    void this.moment.offsetWidth;
+    this.moment.classList.add('on');
+    clearTimeout(this.momentT);
+    this.momentT = window.setTimeout(() => this.moment.classList.remove('on'), dur * 1000);
+  }
+  private momentT = 0;
 
   toast(msg: string, kind: '' | 'warn' | 'good' | 'bad' = '') {
     const e = h('div', 'toast ' + kind, esc(msg));

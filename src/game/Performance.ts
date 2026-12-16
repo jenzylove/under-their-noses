@@ -70,9 +70,12 @@ export class Performance {
   private revealDur = 0.6;
   private lastShow = new THREE.Vector3();
   private thumpT = 0;
+  private faceHoldT = 0;
   /** events for the HUD: toasts, subtitles */
   onToast: (msg: string, kind?: 'warn' | 'good' | 'bad') => void = () => {};
   onSub: (who: string, line: string, dur?: number) => void = () => {};
+  /** the big centre beat */
+  onMoment: (head: string, sub: string, kind: 'good' | 'bad', dur?: number) => void = () => {};
   onBeat: (b: Beat | null, i: number) => void = () => {};
   log: { t: number; ev: string; data?: unknown }[] = [];
 
@@ -249,8 +252,18 @@ export class Performance {
     this.log.push({ t: this.t, ev: 'patter' });
   }
 
+  /** a tap starts a secret move and it runs on its own; the same key again pulls the hand back */
   keyDown(k: SecretKey) {
-    if (this.state !== 'setup' || this.action) return;
+    if (this.state !== 'setup') return;
+    if (this.action) {
+      if (this.action.key === k && this.action.fill < 1) {
+        this.action = null;
+        this.returnT = 0.25;
+        this.onToast('Pulled back.');
+        this.log.push({ t: this.t, ev: 'secret-abort', data: k });
+      }
+      return;
+    }
     const w = this.w;
     const secretHeld = w.held('secret');
     if (k === 'A') {
@@ -335,13 +348,8 @@ export class Performance {
     this.log.push({ t: this.t, ev: 'secret-start', data: k });
   }
 
-  keyUp(k: SecretKey) {
-    if (this.action && this.action.key === k && this.action.fill < 1) {
-      this.action = null;
-      this.returnT = 0.25;
-      this.log.push({ t: this.t, ev: 'secret-abort', data: k });
-    }
-  }
+  /** moves no longer need a held key (trackpads, one hand on the pad) */
+  keyUp(_k: SecretKey) {}
 
   /** world time runs slow for a beat at the reveal */
   timeScale() {
@@ -359,7 +367,10 @@ export class Performance {
     this.t += dt;
     this.patterCool = Math.max(0, this.patterCool - dt);
     // the first take is taught, not tested: the house waits on your face until it is done
-    if (this.currentBeat?.holdFace && this.talks > 0) {
+    // and keeps holding a moment after, while the hand carries the coin home
+    if (this.currentBeat?.holdFace && this.talks > 0) this.faceHoldT = 1.2;
+    this.faceHoldT = Math.max(0, this.faceHoldT - dt);
+    if (this.faceHoldT > 0) {
       w.talking = Math.max(w.talking, 0.4);
       w.talkPower = Math.max(w.talkPower, 1);
     }
@@ -407,7 +418,8 @@ export class Performance {
       w.sim.secretPoint = sec.gripWorld().distanceTo(SECRET_HOME) > 0.06 + gripOff.length() ? sec.gripWorld() : null;
     }
 
-    w.sim.secretLive = this.state === 'setup';
+    // the lesson steal is taught, not tested: while the house is held on your face nobody can spot it
+    w.sim.secretLive = this.state === 'setup' && !(this.faceHoldT > 0 && (this.currentBeat?.holdFace || !!this.def.beats?.some((b) => b.holdFace)));
     // ---- what counts as the set-up ----
     w.sim.setupActive = this.state === 'setup' && !this.secretDone;
     w.sim.setupIds.clear();
@@ -517,6 +529,10 @@ export class Performance {
       o.holder = { type: this.def.ditchTo === 'servante' ? 'hidden' : 'pocket' };
     }
     this.log.push({ t: this.t, ev: 'secret-done', data: a.key });
+    if (w.sim.seeing === 0) {
+      sfx.ting(1.5);
+      this.onToast(a.key === 'A' ? 'Clean. Nobody saw the steal.' : a.key === 'S' ? 'Loaded. Nobody saw.' : 'Gone. Nobody saw.', 'good');
+    }
   }
 
   private startReveal(target: string) {
@@ -526,7 +542,8 @@ export class Performance {
     this.revealTarget = target;
     this.revealT = 0;
     this.revealSeen.fill(0);
-    this.hitstop = 0.08;
+    // the room holds its breath: near stillness, then the gasp
+    this.hitstop = 0.3;
     this.w.pushTarget = 1;
     // the reveal is a gesture: a snap of the hand that pulls the eye
     if (target === 'show') this.w.flashAge.show = 0;
@@ -586,7 +603,8 @@ export class Performance {
     if (this.state === 'done') return;
     sfx.caught();
     const row = w.sim.people[i].seat.row;
-    this.onToast(row !== undefined ? `Row ${row + 1} saw that.` : 'Someone saw that.', 'bad');
+    const left = 3 - w.sim.caughtThisTrick;
+    this.onMoment(row !== undefined ? `Row ${row + 1} saw that!` : 'Someone saw that!', left > 0 ? `${left} more and they heckle` : '', 'bad', 1.3);
     w.shake = 0.6;
     this.log.push({ t: this.t, ev: 'catch', data: i });
     if (w.sim.caughtThisTrick >= 3) this.heckle();
