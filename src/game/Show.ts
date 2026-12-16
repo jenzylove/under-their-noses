@@ -47,6 +47,11 @@ export class Show {
   dropped = false;
   /** the first night: the first trick is taught step by step, with labels on the stage */
   teaching = false;
+  /** past the Palace: the routine only, with step hints after a stall, and a bonus for a clean run */
+  private recipe = false;
+  hinted = false;
+  private beatAt = 0;
+  private pendingHint: { prompt: string; keys?: string[]; step?: { i: number; of: number } } | null = null;
   private risk = 0;
   private riskAt = -1;
   private lastCard: Parameters<Hud['showResult']>[0] | null = null;
@@ -125,6 +130,9 @@ export class Show {
     document.body.style.cursor = 'none';
     // a warm crowd starts a little more attentive
     this.w.sim.watchfulness = 1 + Math.min(this.fails, 3) * 0.1;
+    this.recipe = this.venue.id !== 'palace' && !!def.beats;
+    this.hinted = false;
+    this.pendingHint = null;
     const p = new Performance(this.w, def);
     p.onToast = (m, k) => this.hud.toast(m, k === 'warn' ? 'warn' : k ?? '');
     p.onMoment = (hd, sb, k, d) => this.hud.bigMoment(hd, sb, k, d);
@@ -155,7 +163,14 @@ export class Show {
           ? b.prompt.replace(/ ?(Do it while they look at your face\.|Talk first\.)/, '') + (has ? ' Kids ignore talk: fire a gimmick (Q or E) and move while they chase it.' : ' Kids ignore talk and never leave a shiny hand. This one needs a gimmick: the green room sells them.')
           : b.prompt;
         const keys = forKids && has ? [...(b.keys ?? []).filter((k) => k !== 'Space'), 'Q / E'] : b.keys;
-        this.hud.setPrompt(prompt, keys, def.beats ? { i: p.beat, of: def.beats.length } : undefined);
+        const step = def.beats ? { i: p.beat, of: def.beats.length } : undefined;
+        // past the Palace you work from the routine; the step by step only comes if you stall
+        if (this.recipe) {
+          this.pendingHint = { prompt, keys, step };
+          this.beatAt = this.t;
+          if (!this.hinted) this.hud.setPrompt(`${def.goal} Hint in a moment if you need it.`, undefined, step);
+          else this.hud.setPrompt(prompt, keys, step);
+        } else this.hud.setPrompt(prompt, keys, step);
         if (b.whisper) this.hud.sub('Stage manager', b.whisper, 2.2);
         else if (forKids && !kidHint) {
           kidHint = true;
@@ -238,6 +253,11 @@ export class Show {
     if (this.state === 'trick') {
       p.update(dt);
       if (p.state === 'setup') this.houseNoise(dt);
+      if (this.recipe && p.state === 'setup' && this.pendingHint && !this.hinted && this.t - this.beatAt > 6) {
+        this.hinted = true;
+        const h = this.pendingHint;
+        this.hud.setPrompt(h.prompt, h.keys, h.step);
+      }
       const caughtN = w.sim.caughtThisTrick;
       this.hud.updateHouse(p.watchingShow() / w.sim.size, p.setupShare(), w.sim.setupActive, caughtN, 1 - p.patterCool / 4);
       if (p.state === 'done' && p.result) {
@@ -263,7 +283,7 @@ export class Show {
     const r = p.result!;
     const def = p.def;
     // a warm house tips better
-    r.pay = Math.round(r.pay * (0.75 + 0.5 * this.mood));
+    r.pay = Math.round(r.pay * (0.75 + 0.5 * this.mood) * (this.recipe && !this.hinted && r.landed ? 1.25 : 1));
     this.money += r.pay;
     this.caughtTotal += r.caught;
     if (r.landed) {
@@ -282,7 +302,7 @@ export class Show {
     const verdict = r.reason === 'landed' ? (r.share > 0.85 ? 'They gasp.' : 'It lands.') : r.reason === 'heckled' ? 'Heckled.' : r.reason === 'fumble' ? 'Fumbled.' : 'It falls flat.';
     const why =
       r.reason === 'landed'
-        ? def.effect
+        ? def.effect + (this.recipe && !this.hinted ? ' Clean routine, no hints: the tips go up a quarter.' : '')
         : r.reason === 'heckled'
           ? tutorial
             ? 'Three people saw your other hand take the coin. Press Space first so every eye turns blue, then press A while they look up.'
