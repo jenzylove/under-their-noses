@@ -188,6 +188,7 @@ function toGreenRoom() {
   green.open(null);
 }
 green.onBook = (id) => playVenue(id, 'venue');
+(window as any).__green = green;
 green.onNewCareer = () => {
   career.reset();
   playVenue('palace', 'tutorial');

@@ -101,8 +101,8 @@ export class GreenRoom {
     this.el.innerHTML = `
       <div class="wrap">
         <header>
-          <div class="kicker">Between shows</div>
-          <h2>The green room</h2>
+          <div class="mirror"><div class="kicker">Between shows</div>
+          <h2>The green room</h2></div>
           <div class="tin"><b>$${s.money}</b> in the tin <span>·</span> ${s.shows} ${s.shows === 1 ? 'show' : 'shows'} played</div>
         </header>
         ${night}${topped}

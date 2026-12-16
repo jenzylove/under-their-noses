@@ -607,7 +607,7 @@ export class Performance {
     sfx.caught();
     const row = w.sim.people[i].seat.row;
     const left = 3 - w.sim.caughtThisTrick;
-    this.onMoment(row !== undefined ? `Row ${row + 1} saw that!` : 'Someone saw that!', left > 0 ? `${left} more and they heckle` : '', 'bad', 1.3);
+    this.onMoment(row !== undefined ? `Row ${row + 1} saw that` : 'Someone saw that', left > 0 ? `${left} more and they heckle` : '', 'bad', 1.3);
     w.shake = 0.6;
     this.log.push({ t: this.t, ev: 'catch', data: i });
     if (w.sim.caughtThisTrick >= 3) this.heckle();

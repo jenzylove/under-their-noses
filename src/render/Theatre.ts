@@ -192,7 +192,7 @@ export class Theatre {
     const plate = new THREE.LatheGeometry([[0, 0], [0.05, 0], [0.058, 0.01], [0.05, 0.02], [0.03, 0.028], [0, 0.03]].map(([x, y]) => new THREE.Vector2(x, y)), 20).rotateX(-Math.PI / 2);
     const curl = new THREE.TorusGeometry(0.07, 0.009, 8, 24, Math.PI * 1.1);
     const halo = radialSprite(64, 'rgba(255,190,120,0.55)', 'rgba(255,150,80,0)');
-    const haloMat = new THREE.SpriteMaterial({ map: halo, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+    const haloMat = new THREE.SpriteMaterial({ map: halo, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.7 });
     const X = 5.2;
     for (const side of [-1, 1]) {
       const wall = new THREE.Mesh(new THREE.PlaneGeometry(20, 7), wallMat);
@@ -229,8 +229,8 @@ export class Theatre {
         lamp.position.set(0, 0.9, -0.15);
         box.add(lamp);
         const sp = new THREE.Sprite(haloMat);
-        sp.scale.setScalar(1.6);
-        sp.position.set(0, 0.85, -0.1);
+        sp.scale.setScalar(0.75);
+        sp.position.set(0, 0.88, -0.55);
         box.add(sp);
         box.position.set(side * (X - 0.05), 2.5, bz);
         box.rotation.y = turn;
@@ -254,8 +254,8 @@ export class Theatre {
         cup.position.set(0, 0.075, -0.16);
         sc.add(cup);
         const sp = new THREE.Sprite(haloMat);
-        sp.scale.set(1.3, 1.5, 1);
-        sp.position.set(0, 0.12, -0.08);
+        sp.scale.set(0.8, 0.9, 1);
+        sp.position.set(0, 0.14, -0.45);
         sc.add(sp);
         sc.position.set(side * (X - 0.02), 2.0, sz);
         sc.rotation.y = turn;
@@ -282,8 +282,8 @@ export class Theatre {
       lamp.position.copy(lp);
       g.add(lamp);
       const sp = new THREE.Sprite(haloMat);
-      sp.scale.setScalar(0.9);
-      sp.position.copy(lp);
+      sp.scale.setScalar(0.45);
+      sp.position.copy(lp).add(new THREE.Vector3(Math.sin(a), 0, Math.cos(a)).multiplyScalar(0.35));
       g.add(sp);
     }
     const under = new THREE.Mesh(new THREE.PlaneGeometry(11, 3), new THREE.MeshStandardMaterial({ color: 0x100606, roughness: 0.9 }));
