@@ -108,9 +108,9 @@
   "line": "I can catch him. Just watch me."
  },
  {
-  "id": "crowd_kwoigo",
-  "file": "crowd_kwoigo.mp3",
-  "role": "crowd",
+  "id": "woman_kwoigo",
+  "file": "woman_kwoigo.mp3",
+  "role": "woman",
   "line": "I know where the coin goes."
  },
  {
@@ -120,9 +120,9 @@
   "line": "Forget that hand. Watch the other one."
  },
  {
-  "id": "crowd_1crweeb",
-  "file": "crowd_1crweeb.mp3",
-  "role": "crowd",
+  "id": "elder_1crweeb",
+  "file": "elder_1crweeb.mp3",
+  "role": "elder",
   "line": "Nobody fools me twice."
  },
  {
@@ -144,33 +144,33 @@
   "line": "Wait. Did his other hand just move?"
  },
  {
-  "id": "crowd_qz9eeu",
-  "file": "crowd_qz9eeu.mp3",
-  "role": "crowd",
+  "id": "woman_qz9eeu",
+  "file": "woman_qz9eeu.mp3",
+  "role": "woman",
   "line": "Hang on, look at his left hand."
  },
  {
-  "id": "crowd_i7r267",
-  "file": "crowd_i7r267.mp3",
-  "role": "crowd",
+  "id": "kid_i7r267",
+  "file": "kid_i7r267.mp3",
+  "role": "kid",
   "line": "Mum! His other hand!"
  },
  {
-  "id": "crowd_1t0eg83",
-  "file": "crowd_1t0eg83.mp3",
-  "role": "crowd",
+  "id": "kid_1t0eg83",
+  "file": "kid_1t0eg83.mp3",
+  "role": "kid",
   "line": "It's in his other hand!"
  },
  {
-  "id": "crowd_qfhg9g",
-  "file": "crowd_qfhg9g.mp3",
-  "role": "crowd",
+  "id": "sceptic_qfhg9g",
+  "file": "sceptic_qfhg9g.mp3",
+  "role": "sceptic",
   "line": "Watch the other hand."
  },
  {
-  "id": "crowd_s3vw3u",
-  "file": "crowd_s3vw3u.mp3",
-  "role": "crowd",
+  "id": "sceptic_s3vw3u",
+  "file": "sceptic_s3vw3u.mp3",
+  "role": "sceptic",
   "line": "There. The left hand."
  },
  {
@@ -180,21 +180,21 @@
   "line": "Oi. The other one. The OTHER one."
  },
  {
-  "id": "crowd_1b0b0p3",
-  "file": "crowd_1b0b0p3.mp3",
-  "role": "crowd",
+  "id": "filmer_1b0b0p3",
+  "file": "filmer_1b0b0p3.mp3",
+  "role": "filmer",
   "line": "Hold on, I got the left hand on video."
  },
  {
-  "id": "crowd_1vujakn",
-  "file": "crowd_1vujakn.mp3",
-  "role": "crowd",
+  "id": "rival_1vujakn",
+  "file": "rival_1vujakn.mp3",
+  "role": "rival",
   "line": "Sloppy. Very sloppy."
  },
  {
-  "id": "crowd_j37dhf",
-  "file": "crowd_j37dhf.mp3",
-  "role": "crowd",
+  "id": "camera_j37dhf",
+  "file": "camera_j37dhf.mp3",
+  "role": "camera",
   "line": "Camera two, stay on the left hand."
  },
  {

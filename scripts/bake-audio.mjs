@@ -37,6 +37,14 @@ const VOICES = {
   magician: { id: process.env.VOICE_MAGICIAN || 'JBFqnCBsd6RMkjVDRZzb', settings: { stability: 0.4, similarity_boost: 0.8, style: 0.45 } },
   heckler: { id: process.env.VOICE_HECKLER || '2EiwWnXFnvU5JabPnv8n', settings: { stability: 0.25, similarity_boost: 0.7, style: 0.7 } },
   crowd: { id: process.env.VOICE_CROWD || 'IKne3meq5aSn9XLyUdCD', settings: { stability: 0.2, similarity_boost: 0.7, style: 0.8 } },
+  // the rest of the house, so the whole audience is not one man
+  kid: { id: 'cgSgspJ2msm6clMCkdW9', settings: { stability: 0.3, similarity_boost: 0.7, style: 0.8 } },
+  sceptic: { id: 'pNInz6obpgDQGcFmaJgB', settings: { stability: 0.5, similarity_boost: 0.75, style: 0.3 } },
+  rival: { id: 'N2lVS1w4EtoT3dr4eOWO', settings: { stability: 0.45, similarity_boost: 0.75, style: 0.5 } },
+  camera: { id: 'onwK4e9ZLuTAKqWW03F9', settings: { stability: 0.6, similarity_boost: 0.75, style: 0.1 } },
+  filmer: { id: 'FGY2WhTYpPnrIDTdsKH5', settings: { stability: 0.3, similarity_boost: 0.7, style: 0.6 } },
+  woman: { id: 'pFZP5JQG7iQjIQuC4Bku', settings: { stability: 0.4, similarity_boost: 0.75, style: 0.5 } },
+  elder: { id: 'pqHfZKP75CvOlQylNhV4', settings: { stability: 0.45, similarity_boost: 0.75, style: 0.4 } },
 };
 const MODEL = process.env.ELEVENLABS_MODEL || 'eleven_multilingual_v2';
 
@@ -48,7 +56,7 @@ try {
   const { TRICKS } = await vite.ssrLoadModule('/src/game/Tricks.ts');
   const { makeVenues } = await vite.ssrLoadModule('/src/game/venues.ts');
   const all = [];
-  const add = (who, line) => line && all.push({ who, line, id: V.voiceId(who, line), role: V.voiceRole(who) });
+  const add = (who, line) => line && all.push({ who, line, id: V.voiceId(who, line), role: V.voiceRole(who, line) });
   for (const l of V.PATTER) add('You', l);
   for (const l of Object.values(V.SM)) add('Stage manager', l);
   for (const l of V.SHOUTS) add('Someone in the crowd', l);
@@ -86,7 +94,7 @@ for (const l of lines) {
   if (fs.existsSync(file) && !args.has('--force')) continue;
   const v = VOICES[l.role];
   // shouted lines read better with the shout written into the text
-  const text = l.role === 'heckler' || l.role === 'crowd' ? l.line.replace(/([^!?.])$/, '$1!') : l.line;
+  const text = ['heckler', 'crowd', 'kid'].includes(l.role) ? l.line.replace(/([^!?.])$/, '$1!') : l.line;
   const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${v.id}?output_format=mp3_44100_128`, {
     method: 'POST',
     headers: { 'xi-api-key': key, 'content-type': 'application/json', accept: 'audio/mpeg' },

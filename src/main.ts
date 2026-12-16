@@ -49,8 +49,9 @@ const lift = () => cover.classList.add('off');
 Promise.race([loadPeople('people/'), new Promise((r) => setTimeout(r, 9000))]).then(() => setTimeout(lift, 250));
 // baked voices (scripts/bake-audio.mjs) play under their subtitles, if they exist
 hud.voiceHook = (who, line, pan) => {
-  const role = voiceRole(who);
-  return sfx.voice(voiceId(who, line), role === 'stage' ? 0.85 : 1, role === 'stage' ? -0.35 : pan);
+  const role = voiceRole(who, line);
+  // a grown voice, sped a touch, passes for a child at the back of a party
+  return sfx.voice(voiceId(who, line), role === 'stage' ? 0.85 : 1, role === 'stage' ? -0.35 : pan, role === 'kid' ? 1.14 : 1);
 };
 let show = new Show(w, hud, venue);
 

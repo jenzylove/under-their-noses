@@ -37,13 +37,21 @@ export const WHISPERS: Record<string, string[]> = {
   camera: ['Camera two, stay on the left hand.'],
 };
 
-export type VoiceRole = 'stage' | 'magician' | 'heckler' | 'crowd';
+export type VoiceRole = 'stage' | 'magician' | 'heckler' | 'crowd' | 'kid' | 'sceptic' | 'rival' | 'camera' | 'filmer' | 'woman' | 'elder';
+
+/** the house has many voices: a line from the crowd is read by whoever would say it */
+const CROWD_VOICE: Record<string, VoiceRole> = {
+  'I know where the coin goes.': 'woman',
+  'Nobody fools me twice.': 'elder',
+  'Hang on, look at his left hand.': 'woman',
+};
+for (const [type, role] of [['kid', 'kid'], ['sceptic', 'sceptic'], ['rival', 'rival'], ['camera', 'camera'], ['filmer', 'filmer']] as const) for (const l of WHISPERS[type]) CROWD_VOICE[l] = role;
 
 /** who speaks a subtitle; venue intros are read by the stage manager */
-export function voiceRole(who: string): VoiceRole {
+export function voiceRole(who: string, line = ''): VoiceRole {
   if (who === 'You') return 'magician';
   if (who === 'Heckler') return 'heckler';
-  if (who === 'Someone in the crowd') return 'crowd';
+  if (who === 'Someone in the crowd') return CROWD_VOICE[line.trim()] ?? 'crowd';
   return 'stage';
 }
 
@@ -55,7 +63,7 @@ export function voiceId(who: string, line: string) {
     h ^= s.charCodeAt(i);
     h = Math.imul(h, 0x01000193) >>> 0;
   }
-  return `${voiceRole(who)}_${h.toString(36)}`;
+  return `${voiceRole(who, line)}_${h.toString(36)}`;
 }
 
 /** the opening: the house tells you what you are in for, one voice at a time */

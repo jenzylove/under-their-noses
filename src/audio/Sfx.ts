@@ -643,19 +643,20 @@ export class Sfx {
   }
 
   /** play a baked voice line if it exists; returns its length in seconds or 0 */
-  voice(id: string, gain = 1, pan = 0) {
+  voice(id: string, gain = 1, pan = 0, rate = 1) {
     if (!this.ctx) return 0;
     const buf = this.voices.get(id);
     if (!buf) return 0;
     const s = this.ctx.createBufferSource();
     s.buffer = buf;
+    s.playbackRate.value = rate;
     const g = this.ctx.createGain();
     g.gain.value = gain;
     const p = this.ctx.createStereoPanner();
     p.pan.value = pan;
     s.connect(g).connect(p).connect(this.out(1, 0.35));
     s.start();
-    return buf.duration;
+    return buf.duration / rate;
   }
 
   /** load baked voice lines listed in a manifest; missing files are fine */
