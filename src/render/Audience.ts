@@ -354,19 +354,19 @@ export class AudienceView {
 
     if (showSeats) {
       // tufted velvet stalls: a padded back curved to the sitter, a deep cushion and rolled arms
-      const back = new RoundedBoxGeometry(0.5, 0.64, 0.1, 3, 0.045);
+      const back = new RoundedBoxGeometry(0.5, 0.64, 0.1, 2, 0.045);
       const bp = back.attributes.position;
       for (let k = 0; k < bp.count; k++) bp.setZ(k, bp.getZ(k) + 0.05 * (bp.getX(k) / 0.25) ** 2);
       back.computeVertexNormals();
       const seatGeo = mergeGeometries([
         back.translate(0, 0.0, -0.13),
-        new RoundedBoxGeometry(0.48, 0.12, 0.46, 3, 0.05).translate(0, -0.33, 0.06),
+        new RoundedBoxGeometry(0.48, 0.12, 0.46, 2, 0.05).translate(0, -0.33, 0.06),
         new RoundedBoxGeometry(0.06, 0.07, 0.42, 2, 0.028).translate(0.262, -0.13, 0.03),
         new RoundedBoxGeometry(0.06, 0.07, 0.42, 2, 0.028).translate(-0.262, -0.13, 0.03),
       ])!;
       const plush = weave(128, 40, 5, 0.55);
       plush.repeat.set(2, 2);
-      this.seats = new THREE.InstancedMesh(seatGeo, new THREE.MeshPhysicalMaterial({ color: 0x4a0812, roughness: 0.9, normalMap: plush, normalScale: new THREE.Vector2(0.6, 0.6), sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color(0xd0505e) }), n);
+      this.seats = new THREE.InstancedMesh(seatGeo, new THREE.MeshStandardMaterial({ color: 0x5a0c18, roughness: 0.95, normalMap: plush, normalScale: new THREE.Vector2(0.6, 0.6) }), n);
       const m = new THREE.Matrix4();
       for (let i = 0; i < n; i++) {
         const s = sim.people[i].seat;
