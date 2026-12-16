@@ -203,7 +203,7 @@ export class Hud {
         <div class="cols">
           <div class="col">
             <svg viewBox="0 0 120 70"><g class="ink"><path d="M8 35C22 18 46 18 60 35 46 52 22 52 8 35Z"/><circle cx="34" cy="35" r="7"/></g><path class="beam" d="M60 35 L116 22 M60 35 L116 35 M60 35 L116 48"/></svg>
-            <b>Every glowing line is someone's eyes.</b>
+            <b>Every glowing pair of eyes shows where someone looks.</b>
             <p>Each person in the house looks at one thing. Their line shows you what.</p>
           </div>
           <div class="col">

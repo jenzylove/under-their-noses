@@ -126,6 +126,10 @@ export class AudienceView {
   cams: THREE.InstancedMesh;
   seats: THREE.InstancedMesh | null = null;
   beams: THREE.Mesh;
+  flares!: THREE.Mesh;
+  private fPos!: THREE.InstancedBufferAttribute;
+  private fCol!: THREE.InstancedBufferAttribute;
+  private fPar!: THREE.InstancedBufferAttribute;
   /** where each gaze lands: a soft pool of light, so attention reads at a glance */
   pools: THREE.Mesh;
   private bStart: THREE.InstancedBufferAttribute;
@@ -477,6 +481,49 @@ export class AudienceView {
           gl_FragColor = vec4(vCol * a, a);
         }`,
     });
+    // ---- eye glows: from the stage every gaze points at you, so a beam is a dot; the eyes carry it ----
+    const fg = new THREE.InstancedBufferGeometry();
+    fg.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+    fg.setIndex([0, 1, 2, 0, 2, 3]);
+    this.fPos = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+    this.fCol = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+    this.fPar = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2);
+    for (const a of [this.fPos, this.fCol, this.fPar]) a.setUsage(THREE.DynamicDrawUsage);
+    fg.setAttribute('iPos', this.fPos);
+    fg.setAttribute('iCol', this.fCol);
+    fg.setAttribute('iPar', this.fPar);
+    fg.instanceCount = n;
+    this.flares = new THREE.Mesh(
+      fg,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: { uTime: { value: 0 } },
+        vertexShader: /* glsl */ `
+          attribute vec3 iPos; attribute vec3 iCol; attribute vec2 iPar;
+          varying vec2 vUv; varying vec3 vCol; varying float vA;
+          void main(){
+            vec4 mv = viewMatrix * modelMatrix * vec4(iPos, 1.);
+            mv.z += 0.06; // sit just in front of the face
+            mv.xy += position.xy * vec2(iPar.x * 1.6, iPar.x * 0.75);
+            vUv = position.xy; vCol = iCol; vA = iPar.y;
+            gl_Position = projectionMatrix * mv;
+          }`,
+        fragmentShader: /* glsl */ `
+          varying vec2 vUv; varying vec3 vCol; varying float vA;
+          void main(){
+            float r = length(vUv);
+            if (r > 1.0 || vA < 0.01) discard;
+            float a = (exp(-r * r * 9.0) * 1.4 + exp(-r * r * 2.2) * 0.35) * vA;
+            gl_FragColor = vec4(vCol * a, a);
+          }`,
+      }),
+    );
+    this.flares.frustumCulled = false;
+    this.flares.renderOrder = 12;
+    this.group.add(this.flares);
+
     this.pools = new THREE.Mesh(pg, this.poolMat);
     this.pools.frustumCulled = false;
     this.pools.renderOrder = 11;
@@ -619,9 +666,26 @@ export class AudienceView {
       this.pPos.setXYZ(i, end.x, end.y, end.z);
       this.pCol.setXYZ(i, col.r, col.g, col.b);
       this.pPar.setXY(i, endR * 1.25 + 0.02, i === this.hidden || this.cleared.has(i) ? 0 : (0.01 + 0.018 * near + p.heat * 0.16 + special * 0.08) * this.beamMaster);
+      // the eyes say what they watch: gold your hands, blue your face, red your secret
+      const off = i === this.hidden || this.cleared.has(i);
+      let fa = 0.1;
+      if (p.target === 'face') {
+        col.setRGB(0.35, 0.7, 1.0);
+        fa = 0.55;
+      } else if (near > 0.45) {
+        col.setRGB(1.0, 0.7, 0.25);
+        fa = 0.5 + 0.35 * near;
+      } else col.setRGB(0.5, 0.5, 0.55);
+      if (p.target === 'secret' || p.heat > 0.15) {
+        col.lerp(HOT, Math.min(1, 0.5 + p.heat));
+        fa = 1.1;
+      }
+      this.fPos.setXYZ(i, eye.x, eye.y, eye.z);
+      this.fCol.setXYZ(i, col.r, col.g, col.b);
+      this.fPar.setXY(i, 0.075 * hsc * (p.target === 'secret' || p.heat > 0.15 ? 1.4 : 1), off ? 0 : fa * this.beamMaster);
     }
     for (const mm of [this.bodies, this.collars, this.forearms, this.hands, this.heads, this.eyes, this.pupils, this.glasses, this.phones, this.cams, ...this.hair.map((h) => h.mesh)]) mm.instanceMatrix.needsUpdate = true;
-    for (const a of [this.bStart, this.bEnd, this.bColor, this.bParams, this.pPos, this.pCol, this.pPar]) a.needsUpdate = true;
+    for (const a of [this.bStart, this.bEnd, this.bColor, this.bParams, this.pPos, this.pCol, this.pPar, this.fPos, this.fCol, this.fPar]) a.needsUpdate = true;
   }
 }
 

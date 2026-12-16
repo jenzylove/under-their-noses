@@ -93,7 +93,7 @@ export const TRICKS: Record<string, TrickDef> = {
     pay: 40,
     beats: [
       {
-        prompt: 'You are the magician. Those glowing lines are the eyes of the crowd. Move your hand around: the whole room follows it.',
+        prompt: 'You are the magician. Glowing eyes show where the crowd looks: gold means your hand. Move your hand around: the whole room follows it.',
         keys: ['Move'],
         done: (p) => p.moved > 1.1 && p.t > 2.5,
       },
@@ -103,7 +103,7 @@ export const TRICKS: Record<string, TrickDef> = {
         done: (p) => p.flashes >= 1 && p.setupShare() >= 0.6,
       },
       {
-        prompt: 'Now get their eyes off your hands. Press Space to talk: every line jumps to your face.',
+        prompt: 'Now get their eyes off your hands. Press Space to talk: every eye turns blue, on your face.',
         keys: ['Space'],
         done: (p) => p.talks >= 1,
       },
@@ -125,7 +125,7 @@ export const TRICKS: Record<string, TrickDef> = {
     id: 'coin-vanish-sceptic',
     name: 'The Coin, Again',
     effect: 'The coin vanishes, with a sceptic in the front row.',
-    method: 'You waited until the red beam left your hands, then stole the coin.',
+    method: 'You waited until the sceptic looked up at your face, then stole the coin.',
     heckle: 'Check his left hand! It never moved because it was hiding the coin!',
     setup(w) {
       w.addObject('coin', 'coin', { type: 'show' });
@@ -134,16 +134,16 @@ export const TRICKS: Record<string, TrickDef> = {
     reveal: { kind: 'present' },
     success: (w) => gone(w, 'coin'),
     fumble: 'The coin is still in your hand.',
-    goal: 'Same coin. Steal when the red beam leaves your hands.',
+    goal: 'Same coin. Steal when the sceptic looks up at your face.',
     pay: 60,
     beats: [
       {
-        prompt: 'The red beam is a sceptic. He watches the hand that keeps still, and talking won\'t move him.',
+        prompt: 'Meet the sceptic. He watches the hand that keeps still, and talking won\'t move him for long.',
         whisper: 'Front row, red tie. He does this every night.',
         done: (p) => p.t > 4,
       },
       {
-        prompt: 'Every few seconds he checks your face. Talk, wait for the red beam to rise, then steal.',
+        prompt: 'Keep your show hand low on the table. When the sceptic looks up, talk, and press A while your hand says Safe.',
         keys: ['Click', 'Space', 'A'],
         done: (p) => inHolder(p.w, 'coin', 'secret'),
       },

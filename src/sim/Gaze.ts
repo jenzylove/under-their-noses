@@ -127,6 +127,16 @@ function seesPoint(eye: THREE.Vector3, dir: THREE.Vector3, pt: THREE.Vector3, ha
 const _q = new THREE.Quaternion();
 
 export class GazeSim {
+  /** how many would see a hand at any of these points right now: the live "is it safe" read */
+  wouldSee(points: THREE.Vector3[]) {
+    let n = 0;
+    for (const p of this.people) {
+      const half = p.type === 'camera' || p.type === 'filmer' ? 6 * DEG : CONE_HALF;
+      const cap = (p.type === 'camera' ? 0.28 : p.type === 'filmer' ? 0.36 : SPOT_MAX) * (p.type === 'camera' ? 1 : this.dim);
+      if (points.some((pt) => seesPoint(p.eye, p.dir, pt, half, cap))) n++;
+    }
+    return n;
+  }
   people: Person[] = [];
   private R: () => number;
   /** set during a secret move: the point that must not be seen */
@@ -255,7 +265,7 @@ export class GazeSim {
       // sceptics check your face every few seconds: that's the window
       if (p.type === 'sceptic') {
         p.wanderT -= dt;
-        if (p.wanderT < -(2.2 + this.R() * 1.6)) p.wanderT = 0.8 + this.R() * 0.5;
+        if (p.wanderT < -(2.2 + this.R() * 1.6)) p.wanderT = 1.4 + this.R() * 0.6;
         if (spectacle && p.wanderT > 0) p.wanderT = Math.min(p.wanderT, 0) - 0.4;
         if (p.wanderT > 0 && byId.has('face')) best = 'face';
       }

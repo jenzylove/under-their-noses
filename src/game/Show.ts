@@ -279,7 +279,7 @@ export class Show {
         ? def.effect
         : r.reason === 'heckled'
           ? tutorial
-            ? 'Three people saw your other hand take the coin. Press Space first so every line jumps to your face, then press A while they look up.'
+            ? 'Three people saw your other hand take the coin. Press Space first so every eye turns blue, then press A while they look up.'
             : 'Three people caught the move. One of them explained it to everyone.'
           : r.reason === 'fumble'
             ? def.fumble
@@ -335,6 +335,27 @@ export class Show {
       out.push({ id: 'secret', text: n ? `${n} ${n === 1 ? 'person sees' : 'people see'} this` : 'Nobody sees this hand', sub: n ? 'Press it again to pull back' : 'Keep going', pos: secret, side: 'left', kind: n ? 'warn' : 'good' });
       return out;
     }
+    // the first time a sceptic or a rival sits in, point at them until the steal
+    if (!first && p.beat <= 1) {
+      const people = w.sim.people;
+      const i = people.findIndex((q) => q.type === 'sceptic' || q.type === 'rival');
+      if (i >= 0 && (this.idx <= 1 || this.venue.id !== 'palace')) {
+        const q = people[i];
+        const sc = q.type === 'sceptic';
+        const up = sc && q.target === 'face';
+        out.push({ id: 'odd', text: up ? 'He looks up!' : sc ? 'The sceptic' : 'A rival magician', sub: up ? 'Talk now, then steal' : sc ? 'Watches the hand that keeps still' : 'Always watches your secret hand', pos: q.eye.clone(), side: 'up', kind: up ? 'good' : 'warn' });
+      }
+    }
+    // every trick: how many eyes are on your hands right now, so you know when to move
+    if (!first && p.state === 'setup') {
+      // sample the path the secret hand would take: from where it rests up to the show hand
+      const path = [0, 0.33, 0.66, 1].map((k) => secret.clone().lerp(show, k));
+      const risk = w.sim.wouldSee(path);
+      const safe = risk <= 2;
+      const face = w.magician.facePos(new THREE.Vector3());
+      const high = !safe && w.talking > 0 && show.distanceTo(face) < 0.55;
+      out.push({ id: 'secret', text: safe ? 'Safe now' : `${risk} watching your hands`, sub: safe ? 'Make your secret move' : high ? 'Lower your show hand: it is too close to your face' : 'Talk or flash to pull them away', pos: secret, side: 'left', kind: safe ? 'good' : 'warn' });
+    }
     if (!first) return out;
     const b = p.beat;
     if (b <= 1) out.push({ id: 'show', text: 'Your show hand', sub: 'Move it · they watch it', pos: show, side: 'right' });
@@ -356,7 +377,7 @@ export class Show {
       });
       if (best >= 0) {
         const q = people[best];
-        out.push({ id: 'eyes', text: 'One person\'s eyes', sub: b === 2 ? 'Talk and every line jumps to your face' : 'Each line is where someone looks', pos: q.eye.clone().addScaledVector(q.dir, 0.9), side: 'left' });
+        out.push({ id: 'eyes', text: 'One person\'s eyes', sub: b === 2 ? 'Talk and it turns blue, on your face' : 'Gold: watching your hand', pos: q.eye.clone(), side: 'left' });
       }
     }
     return out;
