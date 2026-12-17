@@ -129,6 +129,7 @@ export class AudienceView {
   phones: THREE.InstancedMesh;
   cams: THREE.InstancedMesh;
   seats: THREE.InstancedMesh | null = null;
+  private frameN = 0;
   beams: THREE.Mesh;
   flares!: THREE.Mesh;
   private fPos!: THREE.InstancedBufferAttribute;
@@ -233,7 +234,7 @@ export class AudienceView {
     const hairMat = lift(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, side: THREE.DoubleSide }), 0.03);
     // each head carries a painted face: which face, and which expression right now
     this.faceCell = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2);
-    this.faceCell.setUsage(THREE.DynamicDrawUsage);
+    this.faceCell;
     head.setAttribute('faceCell', this.faceCell);
     const faceMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.5, sheen: 0.4, sheenColor: new THREE.Color(0xffb090) });
     this.faceUniforms = faceMaterial(faceMat, proceduralFaceAtlas(), 0.07);
@@ -393,7 +394,7 @@ export class AudienceView {
     this.bEnd = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
     this.bColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
     this.bParams = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); // intensity, endRadius, seed, heat
-    for (const a of [this.bStart, this.bEnd, this.bColor, this.bParams]) a.setUsage(THREE.DynamicDrawUsage);
+    for (const a of [this.bStart, this.bEnd, this.bColor, this.bParams]) a;
     g.setAttribute('iStart', this.bStart);
     g.setAttribute('iEnd', this.bEnd);
     g.setAttribute('iColor', this.bColor);
@@ -456,7 +457,7 @@ export class AudienceView {
     this.pPos = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
     this.pCol = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
     this.pPar = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2);
-    for (const a of [this.pPos, this.pCol, this.pPar]) a.setUsage(THREE.DynamicDrawUsage);
+    for (const a of [this.pPos, this.pCol, this.pPar]) a;
     pg.setAttribute('iPos', this.pPos);
     pg.setAttribute('iCol', this.pCol);
     pg.setAttribute('iPar', this.pPar);
@@ -495,7 +496,7 @@ export class AudienceView {
     this.fPos = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
     this.fCol = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
     this.fPar = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2);
-    for (const a of [this.fPos, this.fCol, this.fPar]) a.setUsage(THREE.DynamicDrawUsage);
+    for (const a of [this.fPos, this.fCol, this.fPar]) a;
     fg.setAttribute('iPos', this.fPos);
     fg.setAttribute('iCol', this.fCol);
     fg.setAttribute('iPar', this.fPar);
@@ -838,9 +839,24 @@ export class AudienceView {
       // on a sculpted face the glow is a glint between the eyes, so the face still reads
       this.fPar.setXY(i, (this.pv ? 0.026 : 0.05) * hsc * (p.target === 'secret' || p.heat > 0.15 ? 1.4 : 1), off ? 0 : fa * this.beamMaster * (this.pv ? 0.8 : 1));
     }
-    for (const mm of [this.bodies, this.collars, this.forearms, this.hands, this.heads, this.eyes, this.pupils, this.glasses, this.phones, this.cams, ...this.hair.map((h) => h.mesh)]) mm.instanceMatrix.needsUpdate = true;
-    if (this.pv) for (const v of this.pv) v.body.instanceMatrix.needsUpdate = v.head.instanceMatrix.needsUpdate = v.loBody.instanceMatrix.needsUpdate = v.loHead.instanceMatrix.needsUpdate = true;
-    if (this.legs) this.legs.instanceMatrix.needsUpdate = true;
+    // every upload to the card can stall it (D3D on Windows): send only what is drawn, and the far rows every other frame
+    this.frameN++;
+    const send = (mm: THREE.InstancedMesh) => {
+      if (mm.count > 0 && mm.visible) mm.instanceMatrix.needsUpdate = true;
+    };
+    if (!this.pv) for (const mm of [this.bodies, this.collars, this.forearms, this.hands, this.heads, this.eyes, this.pupils, this.glasses, ...this.hair.map((h) => h.mesh)]) send(mm);
+    send(this.phones);
+    send(this.cams);
+    if (this.pv)
+      for (const v of this.pv) {
+        send(v.body);
+        send(v.head);
+        if (this.frameN % 2 === 0) {
+          send(v.loBody);
+          send(v.loHead);
+        }
+      }
+    if (this.legs && this.frameN % 2 === 1) send(this.legs);
     for (const a of [this.bStart, this.bEnd, this.bColor, this.bParams, this.pPos, this.pCol, this.pPar, this.fPos, this.fCol, this.fPar]) a.needsUpdate = true;
   }
 }
