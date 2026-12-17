@@ -1,50 +1,61 @@
-# Under Their Noses
+<p align="center"><img src="docs/media/brand/mark.svg" width="96" alt="Under Their Noses"></p>
 
-A stage magic game where you can see every gaze in the room. Each person in the house is a beam of light. Your show hand pulls the beams. Your other hand works in the dark between them.
+<h1 align="center">Under Their Noses</h1>
 
-Made for OpenGame Game Jam #1 (Simulation) and the Chroma Awards (Experimental & Open Format).
+<p align="center"><b>A stage magic game where you can see every gaze in the room.</b><br>
+Every face in the house glows with what it watches. Your show hand pulls their eyes. Your other hand does the trick in the dark between them.</p>
 
-## Play
+<p align="center">
+<a href="https://opengame.io/g/ek6ngdimza"><img src="https://img.shields.io/badge/play-on%20OpenGame-e2be78?style=flat-square" alt="Play on OpenGame"></a>
+<a href="https://opengame.io/g/ek6ngdimza"><img src="https://img.shields.io/badge/trailer-55%20s-8e1420?style=flat-square" alt="Trailer"></a>
+<img src="https://img.shields.io/badge/built%20for-OpenGame%20Game%20Jam%20%231-140709?style=flat-square" alt="Built for OpenGame Game Jam #1">
+<img src="https://img.shields.io/badge/made%20with-fal%20%2B%20ElevenLabs-f4ead6?style=flat-square" alt="Made with fal and ElevenLabs">
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-555?style=flat-square" alt="MIT license"></a>
+<a href="https://x.com/dollar782"><img src="https://img.shields.io/badge/X-%40dollar782-111?style=flat-square" alt="X @dollar782"></a>
+</p>
 
-```
-npm install
-npm run dev        # http://localhost:5173
-npm run build      # static files in dist/, index.html at the root
-npm run preview    # serve dist/
-```
+![The Starfall Room in Las Vegas: 194 people, the torn paper restored, red glows where eyes land on the secret hand](docs/media/hero.jpg)
 
-The build is plain static files, about 22 MB, needs no network and carries no keys.
+## Start here
+
+| | |
+| --- | --- |
+| Play it | [opengame.io/g/ek6ngdimza](https://opengame.io/g/ek6ngdimza), in the browser, mouse or trackpad |
+| Trailer | On the game page, 55 seconds, every voice from the game itself |
+| How fal and ElevenLabs make it | [Made with fal and ElevenLabs](#made-with-fal-and-elevenlabs) |
+| Run it yourself | [Run it](#run-it) |
+| How it was built, day by day | [docs/BUILD_LOG.md](docs/BUILD_LOG.md) |
+
+## The game
+
+You are the magician. Tonight the house came to catch you. Every person in the room is watching something, and you can see it: gold when their eyes are on your hands, blue on your face, red on your secret hand.
+
+Move and they follow your show hand. Talk and every eye jumps to your face. Flash, reveal, and in the moment nobody is looking, your other hand palms the coin, loads the cup, ditches the card. Finish the trick unseen and they gasp, and the tips come in. Three people catch the secret move and someone stands up and shouts it: the trick is dead.
+
+| | |
+| --- | --- |
+| ![The magician, You are the magician](docs/media/magician.jpg) | ![Heckled: three people saw the secret hand](docs/media/caught.jpg) |
+| ![They gasp: 28 of 30 amazed at the cups and balls](docs/media/gasp.jpg) | Seven rooms, from the Palace matinee and a street corner to a bar, a kids' party, a cruise lounge, the Grand theatre and the Starfall Room in Las Vegas, where a camera crew puts your hands on a big screen. Thirteen tricks, from the vanishing coin to the bullet catch. Watch any trick again from any seat in the house and save the clip. |
 
 ### The opening
 
-The game opens in the real room. You see the full house, then the magician in his top hat, then the faces of people daring him ("I can catch him. Just watch me."). Each line is voiced and pinned over the head that said it. Press Play and the magician stands on the left and walks you through five cards. You try each control on the spot while a live window shows the house reacting: move, talk, the secret hand, flash and reveal, and how you win. Then Start the show.
+The game opens in the real room. You see the full house, then the magician in his top hat, then the faces of people daring him ("I can catch him. Just watch me."). Each line is voiced and pinned over the head that said it. Press Play and the magician walks you through five cards, and you try each control on the spot while a live window shows the house reacting. Then the show starts.
 
 ### Controls
 
 Mouse or trackpad, no right click needed.
 
 - **Move:** the show hand. Eyes follow what moves.
+- **Space:** patter. Every eye goes to your face for a moment. It wears thin if you lean on it.
 - **Click or F:** flash or flourish. **R or right click:** present, open, reveal.
 - **A:** take (palm) with the secret hand. **S:** load. **D:** ditch. One tap starts the move; tap it again to pull back.
-
-Every face in the house glows with what it watches: gold on your hands, blue on your face, red when it is on your secret. A label on your secret hand counts who would see a move right now and turns green when nobody would.
-- **Space:** patter. Every eye goes to your face for a moment. It wears thin if you lean on it.
 - **Q / E:** the gimmicks you bought: flash paper, a snap banger, a dove, the follow spot, an assistant.
 
-Each person catches you once their suspicion fills. Three catches and someone stands up and shouts the method, and the trick dies. A trick lands when most of the house saw both the set-up and the reveal. Three dead tricks in one night and the booker drops you.
+A label on your secret hand counts who would see a move right now and turns green when nobody would. Each person catches you once their suspicion fills; three catches and the trick is heckled. A trick lands when most of the house saw both the set up and the reveal. Three dead tricks in one night and the booker drops you.
 
 ### The career
 
-The palace matinee teaches you. After it, the green room: money from fees and tips, the booker's next room, and the trunk of gimmicks. Rooms: The Palace, a street corner, a bar, a kids' party, a cruise lounge, the Grand theatre, and the Starfall Room in Las Vegas, where a camera crew puts your hands on a big screen. Progress saves in the browser.
-
-After every trick you can watch it again from any seat in the house, or from the magician's side, and save a clip.
-
-### Handy URL switches
-
-- `?fps` shows the frame rate and quality level.
-- `?q=high|medium|low` pins the quality. Without it the game steps down on its own if the frame rate drops below about 50.
-- `?skip&venue=vegas` jumps straight into a room (palace, street, bar, party, cruise, theatre, vegas).
-- `?skip&gimmicks=dove,assistant` puts two gimmicks in Q and E for testing.
+The Palace matinee teaches you. After it, the green room: money from fees and tips, the booker's next room, and the trunk of gimmicks. Progress saves in the browser.
 
 ## Made with fal and ElevenLabs
 
@@ -62,7 +73,7 @@ Every baked file is made once, offline, by a script in `scripts/`, and ships as 
 
 Baked files come to about 21 MB in all (people 9 MB, props 6.4 MB, sound and voices 4.1 MB, art 1.1 MB).
 
-To bake again, put `FAL_KEY` and `ELEVENLABS_API_KEY` in a `.env` at the repo root (git ignored), then:
+To bake again, copy `.env.example` to `.env` at the repo root (git ignored), fill in `FAL_KEY` and `ELEVENLABS_API_KEY`, then:
 
 ```
 npm run bake:art -- --list     # every prompt; --only=faces|wallpaper|fabric, --force
@@ -73,6 +84,24 @@ npm run bake:people            # the 14 people (then scripts/blender/prep.py on 
 ```
 
 The prop script keeps each source photo in `scripts/.props-src/` (git ignored) so a bad one can be checked by eye. The game fits each model to its hand-built prop, turns the cup mouth down and gives the metal props their shine back.
+
+## Run it
+
+```
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # static files in dist/, index.html at the root
+npm run preview    # serve dist/
+```
+
+The build is plain static files, about 22 MB, needs no network and carries no keys.
+
+Switches for testing:
+
+- `?fps` shows the frame rate and quality level.
+- `?q=high|medium|low` pins the quality. Without it the game steps down on its own if the frame rate drops below about 50.
+- `?skip&venue=vegas` jumps straight into a room (palace, street, bar, party, cruise, theatre, vegas).
+- `?skip&gimmicks=dove,assistant` puts two gimmicks in Q and E.
 
 ## Performance
 
@@ -96,3 +125,7 @@ The OpenGame SDK starts before the game and never holds it up. Pause stops the s
 ## Publishing
 
 Run `npm run build` and publish the `dist/` folder with the OpenGame CLI (`@opengamehq/cli`) under your own account.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
