@@ -424,17 +424,7 @@ export class Theatre {
       hat.position.set(0.9, 0.02, -0.9);
       g.add(hat);
     } else if (v.kind === 'bar') {
-      const wood = new THREE.MeshStandardMaterial({ color: 0x2a160c, roughness: 0.6 });
-      for (let i = 0; i < 7; i++) {
-        const a = -1.2 + i * 0.4;
-        const rr = 3.4 + R() * 1.2;
-        const tb = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 20), wood);
-        tb.position.set(Math.sin(a) * rr, 0.74, 0.3 - Math.cos(a) * rr);
-        g.add(tb);
-        const candle = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff9a40 }));
-        candle.position.copy(tb.position).add(new THREE.Vector3(0, 0.08, 0));
-        g.add(candle);
-      }
+      // the patrons' own tables stand with them (AudienceView)
       const neon = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.025, 8, 48, Math.PI * 1.4), new THREE.MeshBasicMaterial({ color: 0xff3a8a }));
       neon.position.set(4.5, 3.2, -6);
       neon.rotation.y = -0.6;

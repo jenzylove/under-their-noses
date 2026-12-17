@@ -175,7 +175,7 @@ export class AudienceView {
   mat: THREE.ShaderMaterial;
   poolMat: THREE.ShaderMaterial;
 
-  constructor(public sim: GazeSim, showSeats: boolean) {
+  constructor(public sim: GazeSim, showSeats: boolean, cabaret = false) {
     const n = sim.size;
     DETAIL = n > 120 ? 0.6 : n > 80 ? 0.8 : 1;
     const R = rng(5);
@@ -380,6 +380,34 @@ export class AudienceView {
         this.seats.setMatrixAt(i, m);
       }
       this.group.add(this.seats);
+    }
+
+    if (cabaret) {
+      // a bar crowd sits at little round tables, cloths to the floor, a leather chair behind each
+      // a cloth that falls in folds from the rim to the floor, under a wooden top with a lip
+      const drape = new THREE.CylinderGeometry(0.21, 0.25, 0.7, 64, 6, true);
+      const dp = drape.attributes.position;
+      for (let k = 0; k < dp.count; k++) {
+        const x = dp.getX(k), z = dp.getZ(k), y = dp.getY(k);
+        const a = Math.atan2(z, x), fold = 1 + 0.07 * Math.sin(a * 14) * (0.5 - y / 0.7 + 0.15);
+        dp.setX(k, x * fold); dp.setZ(k, z * fold);
+      }
+      drape.computeVertexNormals();
+      const tables = new THREE.InstancedMesh(drape.translate(0, 0.35, 0), new THREE.MeshStandardMaterial({ color: 0x5a1a1e, roughness: 0.92, side: THREE.DoubleSide }), n);
+      const tops = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.27, 0.26, 0.035, 32).translate(0, 0.715, 0), new THREE.MeshStandardMaterial({ color: 0x3a2214, roughness: 0.4, metalness: 0.05 }), n);
+      const back = new RoundedBoxGeometry(0.46, 0.9, 0.1, 2, 0.04).translate(0, 0.45, 0);
+      const chairs = new THREE.InstancedMesh(back, new THREE.MeshStandardMaterial({ color: 0x24140c, roughness: 0.55 }), n);
+      const candles = new THREE.InstancedMesh(new THREE.SphereGeometry(0.025, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa040, toneMapped: false }), n);
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3();
+      for (let i = 0; i < n; i++) {
+        const s = sim.people[i].seat;
+        const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
+        q.setFromEuler(new THREE.Euler(0, s.yaw, 0));
+        m.compose(p.set(s.head.x + fx * 0.36, 0, s.head.z + fz * 0.36), q, one); tables.setMatrixAt(i, m); tops.setMatrixAt(i, m);
+        m.compose(p.set(s.head.x + fx * 0.36, 0.75, s.head.z + fz * 0.36), q, one); candles.setMatrixAt(i, m);
+        m.compose(p.set(s.head.x - fx * 0.2, 0.05, s.head.z - fz * 0.2), q, one); chairs.setMatrixAt(i, m);
+      }
+      this.group.add(tables, tops, chairs, candles);
     }
 
     // the stage spills warm light onto the front of the house (aimed away from the magician)

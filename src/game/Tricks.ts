@@ -212,7 +212,7 @@ export const TRICKS: Record<string, TrickDef> = {
     pay: 80,
     beats: [
       {
-        prompt: 'Three cups, one ball. Flash the ball so the whole street sees it.',
+        prompt: 'Three cups, one ball. Flash the ball so everyone sees it.',
         keys: ['Click'],
         done: (p) => p.flashes > 0 && p.setupShare() > 0.4,
       },

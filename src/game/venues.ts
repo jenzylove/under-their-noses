@@ -124,7 +124,8 @@ export function makeVenues(): Venue[] {
     fill: 0x401830,
     haze: 0.3,
     curtain: false,
-    seats: ring(30, 2.2, 4.6, 31, { drunk: 0.45, sceptic: 0.1, filmer: 0.05 }, Math.PI * 0.95, false),
+    // seated at little cabaret tables: the cloth hides the lap, and a seated adult's head sits about 1.18 m up
+    seats: ring(30, 2.2, 4.6, 31, { drunk: 0.45, sceptic: 0.1, filmer: 0.05 }, Math.PI * 0.95, false).map((s) => ({ ...s, head: s.head.setY(1.18 + (s.scale - 1) * 0.5) })),
     setList: ['cups-and-balls', 'linking-rings', 'card-to-wallet', 'newspaper'],
     bar: 0.55,
   };

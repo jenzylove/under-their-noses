@@ -105,7 +105,7 @@ export class World {
     this.magician = new Magician();
     this.magician.attach(this.scene);
     this.sim = new GazeSim(venue.seats, venue.id.length * 13);
-    this.audience = new AudienceView(this.sim, venue.curtain);
+    this.audience = new AudienceView(this.sim, venue.curtain, venue.kind === 'bar');
     this.scene.add(this.audience.group);
     this.gazeLight = new GazeLight(this.sim);
     this.gazeLight.attach(this.audience.beams);
