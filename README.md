@@ -76,14 +76,18 @@ The prop script keeps each source photo in `scripts/.props-src/` (git ignored) s
 
 ## Performance
 
-Measured at 1920 x 1080 on an Intel Iris Xe laptop GPU in Chromium. The game starts on high and steps down on its own if a show drops below about 50 fps.
+Measured in desktop Chrome on an Intel Iris Xe laptop (Windows, about 1260 x 550 drawn pixels). The game starts on high and steps down on its own if a show drops below about 50 fps; these are the numbers after it settles on low.
 
-| Quality | Frame time across the seven rooms |
-| --- | --- |
-| Low | 10 to 19 ms (53 to 100 fps) |
-| Medium | 18 to 29 ms (34 to 57 fps) |
+| Room | People | fps |
+| --- | --- | --- |
+| The Palace | 60 | 53 to 54 |
+| Street corner | small | 46 |
+| Bar, party | small | 44 |
+| Cruise | mid | 48 |
+| The Grand | 140 | 38 to 42 |
+| Las Vegas | 194 | 29 to 35 |
 
-How: two full screen post passes on 8 bit buffers, a pixel budget per quality level so a big window costs the same as a small one, shadows refreshed every other frame, and fewer facets per person in the big houses.
+How: two full screen post passes on 8 bit buffers, a pixel budget per quality level so a big window costs the same as a small one, shadows refreshed rarely on low, far rows drawn with a lighter copy of each person, and the crowd moved at half the frame rate. On Windows every crowd upload to the graphics card can stall it, so only the people actually drawn are sent, and the far rows every other time. Moving the crowd at half rate took The Grand from 23 to 40 fps.
 
 ## OpenGame
 
