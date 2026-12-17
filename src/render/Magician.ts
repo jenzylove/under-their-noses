@@ -3,6 +3,10 @@ import { Glove } from './Hand';
 import { SpringVec3, damp, noise1 } from '../util';
 import { MAGICIAN_POS } from './Theatre';
 import { weave } from './textures';
+import { peopleModels } from './People';
+
+/** the sculpted face the magician wears once the crowd has loaded (left out of the audience) */
+export const MAGICIAN_FACE = 'navy';
 
 export const BODY_LAYER = 1;
 
@@ -82,6 +86,10 @@ export class Magician {
   faceAnchor = new THREE.Object3D();
   mouthOpen = 0;
   jaw: THREE.Mesh;
+  private hat = new THREE.Group();
+  /** the drawn torso and face, swapped out when the sculpted magician arrives */
+  private drawn: THREE.Object3D[] = [];
+  private sculpted = false;
 
   constructor() {
     // cotton stage gloves: warm ivory, matte, with a fine twill that catches the key light
@@ -296,18 +304,22 @@ export class Magician {
     const hatMat = new THREE.MeshPhysicalMaterial({ color: 0x08080a, roughness: 0.35, sheen: 0.6, sheenColor: new THREE.Color(0x30304a) });
     const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.092, 0.17, 32), hatMat);
     crown.position.y = 0.17;
-    h.add(crown);
+    this.hat.add(crown);
     const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.012, 40), hatMat);
     brim.position.y = 0.088;
     brim.scale.z = 0.88;
-    h.add(brim);
+    this.hat.add(brim);
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0935, 0.0935, 0.03, 32), new THREE.MeshStandardMaterial({ color: 0x5a0a14, roughness: 0.5 }));
     band.position.y = 0.11;
-    h.add(band);
+    this.hat.add(band);
+    h.add(this.hat);
     b.add(h);
     this.faceAnchor.position.set(0, 0, -0.08);
     h.add(this.faceAnchor);
 
+    // everything above the hips and the drawn face give way to the sculpt
+    for (const o of b.children) if (o !== h && o.position.y > 0.95 && !(o as THREE.Mesh).geometry?.type?.includes('Extrude')) this.drawn.push(o);
+    for (const o of h.children) if (o !== this.hat && o !== this.faceAnchor) this.drawn.push(o);
     b.position.z = -MAGICIAN_POS.z;
     b.traverse((o) => {
       o.layers.set(BODY_LAYER);
@@ -338,8 +350,47 @@ export class Magician {
     this.update(0);
   }
 
+  /** wear a sculpted head and torso from the crowd set: a dark suit, our hat on top */
+  private wearSculpt() {
+    const md = peopleModels()?.find((m) => m.id === MAGICIAN_FACE);
+    if (!md) return;
+    this.sculpted = true;
+    for (const o of this.drawn) o.visible = false;
+    const sc = (0.125 / md.eyeUp) * 1.04;
+    const bodyMat = (md.bodyMat as THREE.MeshStandardMaterial).clone();
+    // navy wool to evening black
+    bodyMat.color = new THREE.Color(0x3a3a44);
+    const torso = new THREE.Mesh(md.body, bodyMat);
+    torso.scale.setScalar(sc);
+    torso.scale.y *= 1.08;
+    torso.rotation.y = Math.PI;
+    // the neck sits where the drawn neck was
+    torso.position.set(0, 1.56, 0.3).sub(md.neck.clone().multiplyScalar(sc).applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI));
+    const head = new THREE.Mesh(md.head, md.headMat);
+    head.scale.setScalar(sc);
+    head.rotation.y = Math.PI;
+    // in the head group (centred at 1.66), the neck is 0.1 below
+    // head geometry is already centred on the neck
+    head.position.set(0, -0.1, 0);
+    for (const m of [torso, head]) {
+      m.castShadow = true;
+      m.layers.set(BODY_LAYER);
+    }
+    this.body.add(torso);
+    this.head.add(head);
+    // the hat sits on the crown of this head, tipped a touch
+    head.geometry.computeBoundingBox();
+    const top = head.geometry.boundingBox!.max.y;
+    const crownY = head.position.y + top * sc;
+    this.hat.scale.setScalar(1.22);
+    this.hat.position.y = crownY - 0.15;
+    this.hat.rotation.z = 0.06;
+    this.faceAnchor.position.set(0, md.eye.y * sc - 0.1 + 0.0, -0.08);
+  }
+
   update(dt: number, talking = false) {
     this.t += dt;
+    if (!this.sculpted && peopleModels()) this.wearSculpt();
     const t = this.t;
     this.mouthOpen = damp(this.mouthOpen, talking ? 0.5 + 0.5 * Math.abs(Math.sin(t * 13)) : 0, 18, dt);
     this.jaw.scale.y = 0.3 + this.mouthOpen * 1.4;

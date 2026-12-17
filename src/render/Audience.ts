@@ -3,6 +3,7 @@ import { CAST, peopleModels, type PersonModel } from './People';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { weave, phoneScreen } from './textures';
+import { MAGICIAN_FACE } from './Magician';
 import { SPOT_MAX, CONE_HALF, GazeSim, Person } from '../sim/Gaze';
 import { CrowdType } from '../game/venues';
 import { rng, clamp } from '../util';
@@ -571,7 +572,8 @@ export class AudienceView {
     const far = models.map(() => 0);
     // children sit in the kids' seats, grown ups everywhere else
     const kids = models.map((m, k) => (KIDS.has(m.id) ? k : -1)).filter((k) => k >= 0);
-    const grown = models.map((m, k) => (KIDS.has(m.id) ? -1 : k)).filter((k) => k >= 0);
+    // the magician wears one of the faces; nobody in the house shares it
+    const grown = models.map((m, k) => (KIDS.has(m.id) || m.id === MAGICIAN_FACE ? -1 : k)).filter((k) => k >= 0);
     let standing = 0;
     const used = models.map(() => 0);
     for (let i = 0; i < n; i++) {
