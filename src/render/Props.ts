@@ -120,7 +120,15 @@ function paper(torn = false) {
     mat('paper', () => {
       // the player sees the back of the sheet, away from the house lights: newsprint lets the spot through, so give it a soft glow of its own print
       const map = newsprint();
-      return new THREE.MeshStandardMaterial({ map, roughness: 0.9, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.28 });
+      const pm = new THREE.MeshStandardMaterial({ map, roughness: 0.9, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.28 });
+      // the back of the sheet is seen from the other side: flip the print there so it reads correctly from both
+      pm.onBeforeCompile = (sh) => {
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <map_fragment>', '#ifdef USE_MAP\n vec4 sampledDiffuseColor = texture2D( map, gl_FrontFacing ? vMapUv : vec2( 1.0 - vMapUv.x, vMapUv.y ) ); diffuseColor *= sampledDiffuseColor;\n#endif')
+          .replace('#include <emissivemap_fragment>', '#ifdef USE_EMISSIVEMAP\n vec4 emissiveColor = texture2D( emissiveMap, gl_FrontFacing ? vEmissiveMapUv : vec2( 1.0 - vEmissiveMapUv.x, vEmissiveMapUv.y ) ); totalEmissiveRadiance *= emissiveColor.rgb;\n#endif');
+      };
+      pm.customProgramCacheKey = () => 'paperFlip';
+      return pm;
     }),
   );
   const pos = m.geometry.attributes.position as THREE.BufferAttribute;
@@ -156,21 +164,19 @@ function wand() {
 
 /** A silk square pinched at the middle: soft pleats, a billow that breathes, a sheen that rolls over the folds. */
 function silk(color = 0xb0102a) {
-  const geo = new THREE.PlaneGeometry(0.26, 0.26, 24, 24);
+  const geo = new THREE.PlaneGeometry(0.26, 0.26, 32, 32);
   const p = geo.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i);
     const y = p.getY(i);
     const r = Math.hypot(x, y);
     const a = Math.atan2(y, x);
-    // gathered towards the pinch, so the cloth falls into radial pleats
-    const pull = 1 - 0.35 * Math.exp(-r * 18);
-    p.setX(i, x * pull);
-    p.setY(i, y * pull);
-    p.setZ(i, Math.sin(a * 7 + r * 9) * 0.028 * Math.min(1, r * 8) - r * r * 0.9);
+    // soft radial pleats that fade out towards the pinch, hanging a little at the corners
+    p.setZ(i, Math.sin(a * 6) * 0.012 * Math.min(1, r * 9) - r * r * 0.5);
   }
   geo.computeVertexNormals();
-  const m = new THREE.MeshPhysicalMaterial({ color, roughness: 0.28, sheen: 1, sheenRoughness: 0.3, sheenColor: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.55), clearcoat: 0.3, clearcoatRoughness: 0.4, side: THREE.DoubleSide });
+  // plain double sided cloth: no sheen or clearcoat layers, which went black on the back of the folds
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0, side: THREE.DoubleSide, emissive: color, emissiveIntensity: 0.18 });
   const time = { value: 0 };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uSilkT = time;
@@ -180,11 +186,10 @@ function silk(color = 0xb0102a) {
         '#include <begin_vertex>',
         `#include <begin_vertex>
         float rr = length(position.xy);
-        transformed.z += sin(uSilkT * 5.0 + rr * 40.0 + position.x * 25.0) * 0.012 * rr * 6.0;
-        transformed.xy *= 1.0 + sin(uSilkT * 3.1 + rr * 30.0) * 0.03 * rr * 6.0;`,
+        transformed.z += sin(uSilkT * 4.0 + rr * 30.0 + position.x * 18.0) * 0.004 * min(1.0, rr * 8.0);`,
       );
   };
-  m.customProgramCacheKey = () => 'silk';
+  m.customProgramCacheKey = () => 'silk2';
   const mesh = new THREE.Mesh(geo, m);
   mesh.onBeforeRender = () => {
     time.value = performance.now() / 1000;
@@ -257,8 +262,9 @@ export function makeProp(kind: PropKind, opts: { rank?: string; suit?: '♠' | '
   o.traverse((c) => {
     if ((c as THREE.Mesh).isMesh) {
       c.castShadow = true;
-      c.receiveShadow = true;
+      c.receiveShadow = kind !== 'silk';
     }
   });
+  if (kind === 'silk') o.traverse((c) => (c.castShadow = false));
   return o;
 }

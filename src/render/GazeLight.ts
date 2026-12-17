@@ -80,10 +80,10 @@ export class GazeLight {
           vec3 hue = sum > 0.0001 ? light / sum : vec3(0.);
           float amt = 1. - exp(-sum * 0.55);
           // soft edges of the whole cloth
-          vec2 e = smoothstep(vec2(0.0), vec2(0.06), vUv) * smoothstep(vec2(0.0), vec2(0.06), 1. - vUv);
+          vec2 e = smoothstep(vec2(0.0), vec2(0.22), vUv) * smoothstep(vec2(0.0), vec2(0.22), 1. - vUv);
           float edge = e.x * e.y;
           float dark = 0.72 * (1. - clamp(seen, 0., 1.)) * edge * uMaster;
-          vec3 col = (hue * amt * 0.32 + hue * min(rim, 2.0) * 0.09) * edge * uMaster;
+          vec3 col = (hue * amt * 0.11 + hue * min(rim, 2.0) * 0.04) * edge * uMaster;
           gl_FragColor = vec4(col, dark);
         }`,
     });

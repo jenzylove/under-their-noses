@@ -143,10 +143,10 @@ export function newsprint() {
   g.fillRect(0, 0, 512, 512);
   g.fillStyle = '#1a1a1a';
   g.font = '700 44px Georgia, serif';
-  g.fillText('THE EVENING STAR', 36, 64);
+  g.fillText('THE DAILY HERALD', 36, 64);
   g.fillRect(30, 78, 452, 3);
   g.font = '700 22px Georgia, serif';
-  g.fillText('MYSTERY AT THE PALACE THEATRE', 36, 112);
+  g.fillText('MAGICIAN FOOLS THE ROOM', 36, 112);
   for (let col = 0; col < 3; col++) {
     for (let line = 0; line < 30; line++) {
       const w = 120 + R() * 25;
