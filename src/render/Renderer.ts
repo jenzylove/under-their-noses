@@ -53,6 +53,8 @@ export class Renderer {
   }
   /** a pixel budget per quality, so a big window costs the same as a laptop one */
   private ratioFor(q: Quality) {
+    // ?film: the trailer recorder draws every pixel, whatever it costs
+    if (location.search.includes('film')) return window.devicePixelRatio || 1;
     const budget = q === 'high' ? 1.6e6 : q === 'medium' ? 1.1e6 : 0.7e6;
     const px = Math.max(1, window.innerWidth * window.innerHeight);
     return Math.min(window.devicePixelRatio || 1, q === 'high' ? 1.5 : 1, Math.sqrt(budget / px));

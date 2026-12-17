@@ -418,6 +418,8 @@ function step(raw: number) {
   sfx.update(raw);
 }
 // test hook: advance the simulation without rendering
+// the trailer recorder logs every sound with its frame, then plays them back in time
+(window as any).__sfx = sfx;
 (window as any).__step = (sec: number) => {
   for (let t = 0; t < sec; t += 1 / 60) step(1 / 60);
 };
@@ -458,6 +460,9 @@ function frame(now: number) {
     return;
   }
   if (w.feed && frames % (r.q === 'low' ? 3 : 2) === 0) r.renderTo(w.feed.rt, w.scene, w.feed.cam, w.feed.screens);
+  // the trailer recorder may place the camera itself (off unless it sets this)
+  const filmCam = (window as any).__filmCam;
+  if (filmCam) filmCam(w.camera, w);
   r.render(w.scene, replay ? replay.camera : intro?.active ? intro.camera : w.camera, raw);
   if (intro?.inset) r.renderInset(w.scene, intro.insetCam, intro.inset);
   if (replay && clip.active) clip.frame(canvas, clipLabel(), replay.circled, replay.circledAge);
