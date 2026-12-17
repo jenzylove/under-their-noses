@@ -82,6 +82,23 @@ function ring(n: number, r0: number, r1: number, seed: number, mix: Partial<Reco
   return seats;
 }
 
+/** a bar seated at little round tables: two clean rows, so no table or chair runs into another */
+function cabaret(seed: number, mix: Partial<Record<CrowdType, number>>) {
+  const R = rng(seed);
+  const seats: Seat[] = [];
+  const arc = Math.PI * 0.95;
+  for (const [n, rr] of [[13, 3.1], [17, 4.4]] as const) {
+    for (let i = 0; i < n; i++) {
+      const a = -arc / 2 + (i + 0.5) * (arc / n) + (rr > 3 ? 0.5 * (arc / n) - 0.5 * (arc / n) : 0);
+      const x = Math.sin(a) * rr;
+      const z = 0.3 - Math.cos(a) * rr;
+      const scale = 0.95 + R() * 0.1;
+      seats.push({ head: new THREE.Vector3(x, 1.18 + (scale - 1) * 0.5, z), yaw: Math.atan2(-x, 0.3 - z), type: pickType(R, mix), standing: false, scale, row: rr > 3 ? 1 : 0 });
+    }
+  }
+  return seats;
+}
+
 export function makeVenues(): Venue[] {
   const palace: Venue = {
     id: 'palace',
@@ -125,7 +142,7 @@ export function makeVenues(): Venue[] {
     haze: 0.3,
     curtain: false,
     // seated at little cabaret tables: the cloth hides the lap, and a seated adult's head sits about 1.18 m up
-    seats: ring(30, 2.2, 4.6, 31, { drunk: 0.45, sceptic: 0.1, filmer: 0.05 }, Math.PI * 0.95, false).map((s) => ({ ...s, head: s.head.setY(1.18 + (s.scale - 1) * 0.5) })),
+    seats: cabaret(31, { drunk: 0.45, sceptic: 0.1, filmer: 0.05 }),
     setList: ['cups-and-balls', 'linking-rings', 'card-to-wallet', 'newspaper'],
     bar: 0.55,
   };
@@ -140,7 +157,7 @@ export function makeVenues(): Venue[] {
     haze: 0.05,
     curtain: false,
     seats: [
-      ...ring(22, 1.5, 2.1, 41, { kid: 1 }, Math.PI * 0.8, false).map((s) => ({ ...s, head: s.head.setY(0.72), type: 'kid' as CrowdType, scale: 0.72 })),
+      ...ring(16, 1.7, 1.9, 41, { kid: 1 }, Math.PI * 0.8, false).map((s) => ({ ...s, head: s.head.setY(0.72), type: 'kid' as CrowdType, scale: 0.72 })),
       ...ring(9, 3.2, 3.6, 42, { casual: 0.7, filmer: 0.3 }, Math.PI * 0.7, true),
     ],
     setList: ['silk-change', 'zombie-ball', 'linking-rings', 'cups-and-balls'],
@@ -189,7 +206,7 @@ export function makeVenues(): Venue[] {
     setList: ['newspaper', 'card-to-wallet', 'zombie-ball', 'levitation', 'bullet-catch'],
     bar: 0.65,
   };
-  vegas.seats[3 * 16 + 7].type = 'rival';
+  vegas.seats[5 * 16 + 7].type = 'rival';
   // two camera operators at the front corners
   vegas.seats.push(
     { head: new THREE.Vector3(-2.6, 0.9, -2.4), yaw: Math.atan2(2.6, 2.7), type: 'camera', standing: true, scale: 1, row: 0 },

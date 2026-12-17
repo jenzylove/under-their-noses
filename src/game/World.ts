@@ -52,6 +52,9 @@ export const SERVANTE = new THREE.Vector3(-0.36, 0.86, -0.1);
 /** the secret hand's resting place: relaxed by the left hip, partly behind the table */
 export const SECRET_HOME = new THREE.Vector3(-0.26, 1.03, -0.26);
 
+/** each house has its own upholstery, so four theatres do not read as one */
+const SEAT_COLOR: Record<string, number> = { palace: 0x6a1410, cruise: 0x13284a, theatre: 0x5a0c18, vegas: 0x3c0e4a };
+
 export class World {
   private audDt = 0;
   private audN = 0;
@@ -105,7 +108,7 @@ export class World {
     this.magician = new Magician();
     this.magician.attach(this.scene);
     this.sim = new GazeSim(venue.seats, venue.id.length * 13);
-    this.audience = new AudienceView(this.sim, venue.curtain, venue.kind === 'bar');
+    this.audience = new AudienceView(this.sim, venue.curtain, venue.kind === 'bar', SEAT_COLOR[venue.id] ?? 0x5a0c18);
     this.scene.add(this.audience.group);
     this.gazeLight = new GazeLight(this.sim);
     this.gazeLight.attach(this.audience.beams);

@@ -175,7 +175,7 @@ export class AudienceView {
   mat: THREE.ShaderMaterial;
   poolMat: THREE.ShaderMaterial;
 
-  constructor(public sim: GazeSim, showSeats: boolean, cabaret = false) {
+  constructor(public sim: GazeSim, showSeats: boolean, private cabaret = false, seatColor = 0x5a0c18) {
     const n = sim.size;
     DETAIL = n > 120 ? 0.6 : n > 80 ? 0.8 : 1;
     const R = rng(5);
@@ -368,7 +368,7 @@ export class AudienceView {
       ])!;
       const plush = weave(128, 40, 5, 0.55);
       plush.repeat.set(2, 2);
-      this.seats = new THREE.InstancedMesh(seatGeo, new THREE.MeshStandardMaterial({ color: 0x5a0c18, roughness: 0.95, normalMap: plush, normalScale: new THREE.Vector2(0.6, 0.6) }), n);
+      this.seats = new THREE.InstancedMesh(seatGeo, new THREE.MeshStandardMaterial({ color: seatColor, roughness: 0.95, normalMap: plush, normalScale: new THREE.Vector2(0.6, 0.6) }), n);
       const m = new THREE.Matrix4();
       for (let i = 0; i < n; i++) {
         const s = sim.people[i].seat;
@@ -385,7 +385,7 @@ export class AudienceView {
     if (cabaret) {
       // a bar crowd sits at little round tables, cloths to the floor, a leather chair behind each
       // a cloth that falls in folds from the rim to the floor, under a wooden top with a lip
-      const drape = new THREE.CylinderGeometry(0.21, 0.25, 0.7, 64, 6, true);
+      const drape = new THREE.CylinderGeometry(0.17, 0.21, 0.7, 64, 6, true);
       const dp = drape.attributes.position;
       for (let k = 0; k < dp.count; k++) {
         const x = dp.getX(k), z = dp.getZ(k), y = dp.getY(k);
@@ -394,7 +394,7 @@ export class AudienceView {
       }
       drape.computeVertexNormals();
       const tables = new THREE.InstancedMesh(drape.translate(0, 0.35, 0), new THREE.MeshStandardMaterial({ color: 0x5a1a1e, roughness: 0.92, side: THREE.DoubleSide }), n);
-      const tops = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.27, 0.26, 0.035, 32).translate(0, 0.715, 0), new THREE.MeshStandardMaterial({ color: 0x3a2214, roughness: 0.4, metalness: 0.05 }), n);
+      const tops = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.21, 0.035, 32).translate(0, 0.715, 0), new THREE.MeshStandardMaterial({ color: 0x3a2214, roughness: 0.4, metalness: 0.05 }), n);
       const back = new RoundedBoxGeometry(0.46, 0.9, 0.1, 2, 0.04).translate(0, 0.45, 0);
       const chairs = new THREE.InstancedMesh(back, new THREE.MeshStandardMaterial({ color: 0x24140c, roughness: 0.55 }), n);
       const candles = new THREE.InstancedMesh(new THREE.SphereGeometry(0.025, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa040, toneMapped: false }), n);
@@ -403,8 +403,8 @@ export class AudienceView {
         const s = sim.people[i].seat;
         const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
         q.setFromEuler(new THREE.Euler(0, s.yaw, 0));
-        m.compose(p.set(s.head.x + fx * 0.36, 0, s.head.z + fz * 0.36), q, one); tables.setMatrixAt(i, m); tops.setMatrixAt(i, m);
-        m.compose(p.set(s.head.x + fx * 0.36, 0.75, s.head.z + fz * 0.36), q, one); candles.setMatrixAt(i, m);
+        m.compose(p.set(s.head.x + fx * 0.33, 0, s.head.z + fz * 0.33), q, one); tables.setMatrixAt(i, m); tops.setMatrixAt(i, m);
+        m.compose(p.set(s.head.x + fx * 0.33, 0.75, s.head.z + fz * 0.33), q, one); candles.setMatrixAt(i, m);
         m.compose(p.set(s.head.x - fx * 0.2, 0.05, s.head.z - fz * 0.2), q, one); chairs.setMatrixAt(i, m);
       }
       this.group.add(tables, tops, chairs, candles);
@@ -605,10 +605,11 @@ export class AudienceView {
     // the sceptic and the rival are someone in particular: their faces are theirs alone, or a
     // seat picked before theirs can take the face and sit beside them as a twin
     const OWN = new Set(['sceptic', 'linen']);
-    const grown = models.map((m, k) => (KIDS.has(m.id) || m.id === MAGICIAN_FACE || OWN.has(m.id) ? -1 : k)).filter((k) => k >= 0);
+    const grown = models.map((m, k) => (KIDS.has(m.id) || m.id === MAGICIAN_FACE || OWN.has(m.id) || (this.cabaret && m.id === 'mustard') ? -1 : k)).filter((k) => k >= 0);
     let standing = 0;
     const used = models.map(() => 0);
     const ownTaken = new Set<string>();
+    let kidTurn = 0;
     for (let i = 0; i < n; i++) {
       const person = this.sim.people[i];
       // neighbours differ: a scrambled pick per seat
@@ -632,16 +633,16 @@ export class AudienceView {
         gap.set(k, Math.min(gap.get(k)!, Math.hypot(hj.x - h0.x, hj.y - h0.y, hj.z - h0.z)));
       }
       let v = pool[((i * 2654435761) >>> 0) % pool.length];
-      for (const k of pool) {
+      if (person.type === 'kid' && pool === kids) { v = kids[kidTurn++ % kids.length]; used[v]++; this.pVar[i] = v; }
+      for (const k of person.type === 'kid' && pool === kids ? [] : pool) {
         const dk = Math.min(gap.get(k)!, 4);
         const dv = Math.min(gap.get(v)!, 4);
         if (dk > dv + 0.01 || (Math.abs(dk - dv) <= 0.01 && used[k] < used[v])) v = k;
       }
-      used[v]++;
-      this.pVar[i] = v;
+      if (!(person.type === 'kid' && pool === kids)) { used[v]++; this.pVar[i] = v; }
       // past the first rows nobody sees the fine detail
       const h = person.seat.head;
-      const lo = Math.hypot(h.x, h.z - 0.6) > (this.sim.size > 150 ? 3.4 : 5.2) ? 1 : 0;
+      const lo = !ownFirst && models[v].id !== 'linen' && Math.hypot(h.x, h.z - 0.6) > (this.sim.size > 150 ? 3.4 : 5.2) ? 1 : 0;
       this.pLo[i] = lo;
       this.pSlot[i] = lo ? far[v]++ : near[v]++;
       if (person.seat.standing) standing++;
@@ -668,11 +669,12 @@ export class AudienceView {
       const parts: THREE.BufferGeometry[] = [];
       for (const x of [-0.1, 0.1]) {
         // full trousers that break over the shoe, and a rounded shoe
-        parts.push(new THREE.CylinderGeometry(0.125, 0.09, 1, 9).translate(x * 1.08, -0.5, 0));
-        parts.push(new THREE.SphereGeometry(1, 8, 6).scale(0.07, 0.045, 0.15).translate(x * 1.08, -0.975, 0.06));
+        parts.push(new THREE.CylinderGeometry(0.085, 0.07, 0.52, 10).translate(x * 0.9, -0.26, 0));
+        parts.push(new THREE.CylinderGeometry(0.07, 0.06, 0.46, 10).translate(x * 0.9, -0.73, 0));
+        parts.push(new THREE.SphereGeometry(1, 10, 8).scale(0.055, 0.04, 0.13).translate(x * 0.9, -0.975, 0.05));
       }
       // a seat for the hips, so the legs meet the coat
-      parts.push(new THREE.CylinderGeometry(0.2, 0.19, 0.12, 9).scale(1, 1, 0.7).translate(0, -0.04, 0));
+      parts.push(new THREE.CylinderGeometry(0.17, 0.16, 0.12, 10).scale(1, 1, 0.7).translate(0, -0.04, 0));
       const g = mergeGeometries(parts.map((q) => q.toNonIndexed()))!;
       this.legs = inst(g, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82 }), n);
       const tones = [0x1d1917, 0x2a2018, 0x1a1e28, 0x34302c, 0x241612];
@@ -693,6 +695,8 @@ export class AudienceView {
     const PS = new THREE.Vector3();
     const PN = new THREE.Vector3();
     const PT = new THREE.Vector3();
+    const PQ = new THREE.Quaternion();
+    const PHONE_TILT = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.45, 0, 0));
     this.mat.uniforms.uTime.value = this.t;
     this.gasp = Math.max(0, this.gasp - dt * 0.7);
     const sim = this.sim;
@@ -790,8 +794,9 @@ export class AudienceView {
         this.pupils.setMatrixAt(i * 2 + k2, this.paintedEyes ? zero : m);
       }
       if (p.type === 'filmer' && phone < this.phones.count) {
-        tmp.set(0.02, -0.05, 0.3).applyQuaternion(q).add(pos);
-        m.compose(tmp, q, s.set(1, 1, 1));
+        tmp.set(0.03, seat.standing ? -0.5 : -0.44, 0.2).applyQuaternion(qb).add(pos);
+        PQ.copy(qb).multiply(PHONE_TILT);
+        m.compose(tmp, PQ, s.set(1, 1, 1));
         this.phones.setMatrixAt(phone++, m);
       } else if (p.type === 'camera' && cam < this.cams.count) {
         tmp.set(0.17, 0.0, 0.12).applyQuaternion(q).add(pos);
