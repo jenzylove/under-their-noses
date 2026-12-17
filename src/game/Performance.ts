@@ -11,6 +11,8 @@ export { PATTER };
 
 const DUR: Record<SecretKey, number> = { A: 0.6, S: 0.9, D: 0.5 };
 const CONTAINERS = new Set(['cup', 'wallet', 'lemon']);
+/** how far above the table the show hand may be and still slam (the lower half of its reach) */
+const SLAM_REACH = 0.36;
 
 export interface SecretAction {
   key: SecretKey;
@@ -76,6 +78,8 @@ export class Performance {
   private lastShow = new THREE.Vector3();
   private thumpT = 0;
   private faceHoldT = 0;
+  /** where the slam lands: the show hand is held flat on the table through the reveal */
+  private slamAt = new THREE.Vector3();
   /** events for the HUD: toasts, subtitles */
   onToast: (msg: string, kind?: 'warn' | 'good' | 'bad') => void = () => {};
   onSub: (who: string, line: string, dur?: number) => void = () => {};
@@ -209,7 +213,10 @@ export class Performance {
       this.revealDur = 1.0;
       return;
     } else if (rev.kind === 'slap' && !held) {
-      if (grip.y > TABLE_TOP + 0.16) return this.onToast('Bring your hand down to the table to slam it.');
+      // any hand in the lower half of its reach counts: it slams straight down onto the table
+      if (w.showAim.y > TABLE_TOP + SLAM_REACH && grip.y > TABLE_TOP + SLAM_REACH) return this.onToast('Too high. Lower your hand to the table, then press R.', 'warn');
+      this.slamAt.set(clamp(grip.x, -0.4, 0.5), TABLE_TOP + 0.05, clamp(grip.z, -0.6, -0.1));
+      w.showAim.copy(this.slamAt);
       sfx.slap();
       w.shake = 0.7;
       this.presentT = 1.4;
@@ -496,6 +503,8 @@ export class Performance {
           if (up > 0) o.flashAge = Math.min(o.flashAge, 0.2);
         }
       } else if (rev.kind === 'slap') {
+        // the show hand stays slammed flat on the table, wherever the mouse drifts
+        w.showAim.copy(this.slamAt);
         // the secret hand comes up from under the table with the coin
         const sec = w.magician.secret;
         sec.target.copy(new THREE.Vector3(-0.2, TABLE_TOP + 0.2, -0.5));

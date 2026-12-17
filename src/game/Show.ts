@@ -11,6 +11,8 @@ import { Recorder } from './Replay';
 import { GIMMICKS, type GimmickId } from './Gimmicks';
 
 type ShowState = 'title' | 'intro' | 'trick' | 'result' | 'end';
+/** seconds on one step before its key chips show */
+const HINT_AFTER = 4;
 
 interface Cue {
   at: number;
@@ -62,6 +64,12 @@ export class Show {
   private cue(delay: number, fn: () => void) {
     this.cues.push({ at: this.t + delay, fn });
   }
+
+  /** schedule in real seconds: a slow frame rate must never hold back the result card */
+  private wallCue(delay: number, fn: () => void) {
+    this.wallCues.push({ at: performance.now() + delay * 1000, fn });
+  }
+  private wallCues: Cue[] = [];
 
   /** the first minute: black, murmur, a whisper, the curtain parts */
   open(mode: 'tutorial' | 'venue' | 'skip' = 'tutorial') {
@@ -126,6 +134,7 @@ export class Show {
     const def = TRICKS[id] ?? TRICKS['coin-vanish'];
     this.idx = i;
     this.state = 'trick';
+    this.wallCues.length = 0;
     this.hud.hideResult();
     document.body.style.cursor = 'none';
     // a warm crowd starts a little more attentive
@@ -164,11 +173,11 @@ export class Show {
           : b.prompt;
         const keys = forKids && has ? [...(b.keys ?? []).filter((k) => k !== 'Space'), 'Q / E'] : b.keys;
         const step = def.beats ? { i: p.beat, of: def.beats.length } : undefined;
-        // past the Palace you work from the routine; the step by step only comes if you stall
+        // past the Palace every step says what to do; the key chips only come if you stall
         if (this.recipe) {
           this.pendingHint = { prompt, keys, step };
-          this.beatAt = this.t;
-          if (!this.hinted) this.hud.setPrompt(`${def.goal} Hint in a moment if you need it.`, undefined, step);
+          this.beatAt = performance.now();
+          if (!this.hinted) this.hud.setPrompt(prompt, undefined, step);
           else this.hud.setPrompt(prompt, keys, step);
         } else this.hud.setPrompt(prompt, keys, step);
         if (b.whisper) this.hud.sub('Stage manager', b.whisper, 2.2);
@@ -241,6 +250,14 @@ export class Show {
         c.fn();
       }
     }
+    const now = performance.now();
+    for (let i = this.wallCues.length - 1; i >= 0; i--) {
+      if (now >= this.wallCues[i].at) {
+        const c = this.wallCues[i];
+        this.wallCues.splice(i, 1);
+        c.fn();
+      }
+    }
     const w = this.w;
     // applause swells then fades
     this.applause = Math.max(0, Math.max(this.applause - dt * 0.22, w.audience.applause));
@@ -253,7 +270,7 @@ export class Show {
     if (this.state === 'trick') {
       p.update(dt);
       if (p.state === 'setup') this.houseNoise(dt);
-      if (this.recipe && p.state === 'setup' && this.pendingHint && !this.hinted && this.t - this.beatAt > 6) {
+      if (this.recipe && p.state === 'setup' && this.pendingHint && !this.hinted && performance.now() - this.beatAt > HINT_AFTER * 1000) {
         this.hinted = true;
         const h = this.pendingHint;
         this.hud.setPrompt(h.prompt, h.keys, h.step);
@@ -265,12 +282,14 @@ export class Show {
         this.hud.setSecret(null, 0);
         this.hud.setPrompt(null);
         const r = p.result;
-        if (r.reason === 'landed') this.hud.bigMoment(r.share > 0.85 ? 'They gasp!' : 'It lands!', `${r.amazed} of ${r.size} amazed`, 'good', 2.3);
-        else if (r.reason === 'fumble') this.hud.bigMoment('Fumbled', p.def.fumble, 'bad', 1.6);
-        else if (r.reason === 'flat') this.hud.bigMoment('It falls flat', `only ${r.amazed} of ${r.size} amazed`, 'bad', 1.6);
-        const delay = r.reason === 'heckled' ? 3.4 : r.reason === 'landed' ? 2.6 : 1.8;
+        // the beat, then the card: in real seconds, so it never waits on a slow frame rate
+        const delay = r.reason === 'heckled' ? 1.0 : r.reason === 'landed' ? 1.5 : 1.3;
+        if (r.reason === 'landed') this.hud.bigMoment(r.share > 0.85 ? 'They gasp!' : 'It lands!', `${r.amazed} of ${r.size} amazed`, 'good', delay);
+        else if (r.reason === 'fumble') this.hud.bigMoment('Fumbled', p.def.fumble, 'bad', delay);
+        else if (r.reason === 'flat') this.hud.bigMoment('It falls flat', `only ${r.amazed} of ${r.size} amazed`, 'bad', delay);
+        else this.hud.bigMoment('Heckled!', 'They saw your other hand', 'bad', delay);
         this.recorder.finishSoon(delay + 0.4);
-        this.cue(delay, () => this.showResult());
+        this.wallCue(delay, () => this.showResult());
       }
     } else if (this.state === 'result') {
       // the world keeps breathing behind the card

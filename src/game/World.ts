@@ -113,6 +113,8 @@ export class World {
     this.gazeLight = new GazeLight(this.sim);
     this.gazeLight.attach(this.audience.beams);
     this.camera = new THREE.PerspectiveCamera(52, 16 / 9, 0.05, 80);
+    // a standing street crowd: look a little higher so their faces are in the picture
+    if (venue.kind === 'street') this.camLook.y += 0.17;
     this.camera.position.copy(this.camBase);
     this.camera.lookAt(this.camLook);
 

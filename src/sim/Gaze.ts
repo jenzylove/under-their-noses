@@ -73,6 +73,8 @@ const _d = new THREE.Vector3();
 export const SPOT_MAX = 0.3;
 /** suspicion gained per second with a secret move inside the gaze */
 export const SUSPICION_RATE = 1.5;
+/** a hand that moves in plain sight is spotted almost at once: about a tenth of a second in the gaze */
+export const SPOT_RATE = 7.5;
 const _r = new THREE.Vector3();
 // the table with its skirt: solid from the front and sides, open only at the back (your side)
 const TB_MIN = new THREE.Vector3(-0.59, 0, -0.68);
@@ -309,6 +311,8 @@ export class GazeSim {
 
       // ---- the secret move ----
       let inCone = false;
+      /** seen only on a phone's trailing footage, not by live eyes: that builds slowly */
+      let onTape = false;
       if (secret && this.secretLive) {
         const listen = p.target === 'face' && p.type !== 'camera' ? 0.5 : 1;
         const half = (p.type === 'camera' ? 6 * DEG : p.type === 'filmer' ? 6 * DEG : CONE_HALF) * listen;
@@ -318,13 +322,14 @@ export class GazeSim {
         if (!inCone && p.type === 'filmer' && p.history.length) {
           // the phone trails the eyes by about a second: it films where they were looking
           const h = p.history[Math.max(0, p.history.length - 12)];
-          if (seesPoint(p.eye, h, secret, half, cap)) inCone = true;
+          if (seesPoint(p.eye, h, secret, half, cap)) inCone = onTape = true;
         }
       }
       const wasCaught = p.caught;
       if (inCone) seeing++;
       if (inCone) {
-        const rate = SUSPICION_RATE * (p.type === 'kid' ? 1.3 : 1) * this.watchfulness;
+        // the secret hand out of its rest, inside someone's gaze: they see it, near enough at once
+        const rate = (onTape ? SUSPICION_RATE : SPOT_RATE) * (p.type === 'kid' ? 1.3 : 1) * this.watchfulness;
         p.suspicion += rate * dt;
       } else {
         p.suspicion = Math.max(0, p.suspicion - (p.type === 'kid' ? 0.9 : 0.3) * dt);

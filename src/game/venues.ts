@@ -127,7 +127,8 @@ export function makeVenues(): Venue[] {
     fill: 0x203048,
     haze: 0.12,
     curtain: false,
-    seats: ring(20, 2.0, 3.0, 21, { sceptic: 0.15, drunk: 0.1, filmer: 0.1 }),
+    // a street crowd stands; a little lower than a theatre's eye line so their faces sit in the picture
+    seats: ring(20, 2.0, 3.0, 21, { sceptic: 0.15, drunk: 0.1, filmer: 0.1 }).map((s) => ({ ...s, head: s.head.setY(s.head.y - 0.1) })),
     setList: ['coin-through-table', 'cups-and-balls', 'card-in-lemon'],
     bar: 0.55,
   };

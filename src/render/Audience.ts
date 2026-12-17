@@ -677,6 +677,18 @@ export class AudienceView {
       parts.push(new THREE.CylinderGeometry(0.17, 0.16, 0.12, 10).scale(1, 1, 0.7).translate(0, -0.04, 0));
       const g = mergeGeometries(parts.map((q) => q.toNonIndexed()))!;
       this.legs = inst(g, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82 }), n);
+      // a soft shadow under each pair of feet, so nobody hovers over a dark floor
+      const shadowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!; const gr = x.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,0.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+      const feet = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.62, 0.46).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }), n);
+      const fm = new THREE.Matrix4(), fq = new THREE.Quaternion(), f1 = new THREE.Vector3(1, 1, 1), fp = new THREE.Vector3(), fz = new THREE.Matrix4().makeScale(0, 0, 0);
+      for (let i = 0; i < n; i++) {
+        const st = this.sim.people[i].seat;
+        if (!st.standing) { feet.setMatrixAt(i, fz); continue; }
+        fq.setFromEuler(new THREE.Euler(0, st.yaw, 0));
+        feet.setMatrixAt(i, fm.compose(fp.set(st.head.x, 0.006, st.head.z), fq, f1));
+      }
+      feet.frustumCulled = false;
+      this.group.add(feet);
       const tones = [0x1d1917, 0x2a2018, 0x1a1e28, 0x34302c, 0x241612];
       const tc = new THREE.Color();
       for (let i = 0; i < n; i++) this.legs.setColorAt(i, tc.setHex(tones[(i * 7 + 3) % tones.length]));

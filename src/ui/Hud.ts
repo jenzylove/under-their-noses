@@ -163,6 +163,8 @@ export class Hud {
   setTags(list: Tag[], camera: THREE.Camera) {
     const keep = new Set<string>();
     const v = new THREE.Vector3();
+    // the step box at the top: labels slide below it, never behind it
+    const avoid = this.prompt.classList.contains('on') ? this.prompt.getBoundingClientRect() : null;
     for (const t of list) {
       v.copy(t.pos).project(camera);
       if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) continue;
@@ -182,12 +184,49 @@ export class Hud {
       if (b.textContent !== t.text) b.textContent = t.text;
       const sp = el.querySelector('span')!;
       if (sp.textContent !== (t.sub ?? '')) sp.textContent = t.sub ?? '';
+      this.keepInView(el, avoid);
     }
     for (const [id, el] of this.tagEls)
       if (!keep.has(id)) {
         el.remove();
         this.tagEls.delete(id);
       }
+  }
+
+  /** nudge a label so it sits fully on screen, with a margin, and clear of the step box */
+  private keepInView(el: HTMLElement, avoid: DOMRect | null) {
+    const lb = el.querySelector('.lb') as HTMLElement;
+    const ox = Number(lb.dataset.dx ?? 0),
+      oy = Number(lb.dataset.dy ?? 0);
+    const r = lb.getBoundingClientRect();
+    // where it would sit with no nudge
+    const L = r.left - ox,
+      R = r.right - ox,
+      T = r.top - oy,
+      B = r.bottom - oy;
+    const m = 14;
+    let dx = 0,
+      dy = 0;
+    if (L < m) dx = m - L;
+    else if (R > innerWidth - m) dx = innerWidth - m - R;
+    if (T < m) dy = m - T;
+    else if (B > innerHeight - m) dy = innerHeight - m - B;
+    if (avoid && avoid.width > 0) {
+      const l = L + dx,
+        rr = R + dx,
+        t = T + dy,
+        b = B + dy;
+      if (rr > avoid.left - 8 && l < avoid.right + 8 && b > avoid.top - 8 && t < avoid.bottom + 8) dy += avoid.bottom + 10 - t;
+    }
+    dx = Math.round(dx);
+    dy = Math.round(dy);
+    if (dx !== ox || dy !== oy) {
+      lb.dataset.dx = String(dx);
+      lb.dataset.dy = String(dy);
+      lb.style.translate = dx || dy ? `${dx}px ${dy}px` : '';
+    }
+    // a label pushed off its line drops the line rather than point at nothing
+    (el.querySelector('.ln') as HTMLElement).style.opacity = Math.abs(dx) + Math.abs(dy) > 24 ? '0' : '';
   }
 
   /** before the very first trick: the whole game on one programme page */
@@ -277,6 +316,8 @@ export class Hud {
   private momentT = 0;
 
   toast(msg: string, kind: '' | 'warn' | 'good' | 'bad' = '') {
+    // the same message pressed again stays one message
+    if ([...this.toasts.children].some((c) => c.textContent === msg && c.classList.contains('on'))) return;
     const e = h('div', 'toast ' + kind, esc(msg));
     this.toasts.append(e);
     requestAnimationFrame(() => e.classList.add('on'));
