@@ -2,6 +2,14 @@
 
 What worked at the end of each day, newest first.
 
+## Dec 17 2026
+
+- **No more floating crowd.** The bar's guests sit at cloth covered cafe tables in two rows; standing crowds have slim legs, shoes and soft shadows; phones sit in their hands.
+- **A fair catch.** A steal in plain sight is caught at once, and the heckle or win card comes up within two seconds. Each lesson step shows its own instruction, and the slam works anywhere low over the table.
+- **Props read right.** The paper reads the right way round, the silk is soft red cloth, and the gaze glow on the table no longer blows out to a white square.
+- **Every house its own colour.** Velvet red at the Palace, navy on the cruise, purple in Vegas; the rival always has his head, and no two kids at the party share a face.
+- **The trailer.** 55 seconds cut from the game itself: the opening, the five voices of the house, a catch, a win, seven rooms.
+
 ## Dec 16 2026
 
 - **A real opening.** One click to enter, then a 20 second story in the live room: the full house, the magician, four voiced dares from the crowd pinned over their heads. Then the title and Play.
