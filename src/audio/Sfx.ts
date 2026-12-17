@@ -698,6 +698,8 @@ export class Sfx {
             const r = await fetch(base + e.file);
             if (!r.ok) return;
             const buf = await this.ctx!.decodeAudioData(await r.arrayBuffer());
+            // one file per task, so levelling never holds a frame up
+            await new Promise((res) => setTimeout(res, 0));
             // level by loudness, so a quiet take and a loud one sit together
             let sum = 0;
             let n = 0;
@@ -711,7 +713,13 @@ export class Sfx {
             const rms = Math.sqrt(sum / Math.max(1, n));
             const k = Math.min(6, 0.14 / Math.max(1e-4, rms));
             let peak = 0;
-            for (let c = 0; c < buf.numberOfChannels; c++) for (const v of buf.getChannelData(c)) peak = Math.max(peak, Math.abs(v));
+            for (let c = 0; c < buf.numberOfChannels; c++) {
+              const d = buf.getChannelData(c);
+              for (let i = 0; i < d.length; i++) {
+                const a = d[i] < 0 ? -d[i] : d[i];
+                if (a > peak) peak = a;
+              }
+            }
             const gain = Math.min(k, 0.98 / Math.max(1e-4, peak));
             for (let c = 0; c < buf.numberOfChannels; c++) {
               const d = buf.getChannelData(c);

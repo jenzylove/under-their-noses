@@ -39,14 +39,85 @@ platform.start(
 );
 let w = new World(venue);
 const hud = new Hud(document.getElementById('ui')!);
-loadPropModels('props/');
+const propsIn = loadPropModels('props/');
 // a curtain of black until the sculpted house is in, so the old crowd never pops
 const cover = document.createElement('div');
 cover.className = 'cover';
 cover.innerHTML = '<span>The house is filling up</span>';
 document.body.appendChild(cover);
 const lift = () => cover.classList.add('off');
-Promise.race([loadPeople('people/'), new Promise((r) => setTimeout(r, 9000))]).then(() => setTimeout(lift, 250));
+// Shaders compile in the background behind the curtain. Drawing a material for the first time
+// otherwise compiles it on the spot, and on Windows the page froze for many seconds doing so.
+let warming = true;
+const nextFrame = () => new Promise((res) => requestAnimationFrame(() => res(null)));
+async function warmShaders() {
+  const R = r.renderer;
+  // everything the post stack owns, drawn once on a tiny quad set
+  const mats = new Set<THREE.Material>();
+  const seen = new Set<object>();
+  const walk = (o: unknown, d: number) => {
+    if (!o || typeof o !== 'object' || seen.has(o) || d > 6) return;
+    seen.add(o);
+    const a = o as Record<string, unknown> & { isMaterial?: boolean; isTexture?: boolean; isWebGLRenderer?: boolean; isWebGLRenderTarget?: boolean };
+    if (a.isMaterial) return void mats.add(a as unknown as THREE.Material);
+    if (a.isTexture || a.isWebGLRenderer || a.isWebGLRenderTarget || o instanceof THREE.Scene || o instanceof THREE.Camera) return;
+    for (const k of Object.keys(a)) walk(a[k], d + 1);
+  };
+  // the effect passes build their shaders from the camera and the effects they hold
+  for (const pass of r.composer.passes) {
+    pass.mainCamera = w.camera;
+    (pass as unknown as { recompile?: () => void }).recompile?.();
+  }
+  for (const pass of r.composer.passes) walk(pass, 0);
+  const quad = new THREE.Scene();
+  // the passes' own full screen shape: its attributes are part of each shader's key
+  const geo = (r.composer.passes[1] as unknown as { screen?: THREE.Mesh }).screen?.geometry ?? new THREE.PlaneGeometry(2, 2);
+  for (const m of mats) quad.add(new THREE.Mesh(geo, m));
+  try {
+    // the scene is drawn into the post stack's buffer, not the screen: compile for that target,
+    // or every shader is built a second time on the first real frame
+    const prev = R.getRenderTarget();
+    R.setRenderTarget((r.composer as unknown as { inputBuffer: THREE.WebGLRenderTarget }).inputBuffer);
+    const sceneDone = R.compileAsync(w.scene, w.camera);
+    R.setRenderTarget(prev);
+    await sceneDone;
+    // textures go up a few per frame, not all on the first one
+    const texs = new Set<THREE.Texture>();
+    w.scene.traverse((o) => {
+      const mm = (o as THREE.Mesh).material;
+      if (!mm) return;
+      for (const m of Array.isArray(mm) ? mm : [mm]) for (const v of Object.values(m)) if (v && (v as THREE.Texture).isTexture) texs.add(v as THREE.Texture);
+    });
+    let k = 0;
+    for (const t of texs) {
+      R.initTexture(t);
+      if (++k % 4 === 0) await nextFrame();
+    }
+    performance.mark('warm:scene');
+    // post passes draw into buffers and the last one onto the screen: compile for both
+    const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    R.setRenderTarget((r.composer as unknown as { inputBuffer: THREE.WebGLRenderTarget }).inputBuffer);
+    const intoBuffer = R.compileAsync(quad, ortho);
+    R.setRenderTarget(prev);
+    await Promise.all([intoBuffer, R.compileAsync(quad, ortho)]);
+  } catch {
+    /* a failed warm up only means the first frames compile as they draw */
+  }
+}
+(async () => {
+  const wait = (ms: number) => new Promise((res) => setTimeout(res, ms));
+  performance.mark('warm:load');
+  await Promise.race([Promise.all([loadPeople('people/'), propsIn]), wait(12000)]);
+  performance.mark('warm:loaded');
+  // let the world dress the house with what just arrived, then compile it all
+  await nextFrame();
+  await nextFrame();
+  await Promise.race([warmShaders(), wait(20000)]);
+  warming = false;
+  performance.mark('warm:done');
+  (window as unknown as { __warmIds: number[] }).__warmIds = (r.renderer.info.programs ?? []).map((p) => p.id);
+  setTimeout(lift, 250);
+})();
 // baked voices (scripts/bake-audio.mjs) play under their subtitles, if they exist
 hud.voiceHook = (who, line, pan) => {
   const role = voiceRole(who, line);
@@ -380,6 +451,12 @@ function frame(now: number) {
   govern(dtRaw);
   // rested by the page (poster, hidden tab): keep drawing, stop the clock, no backlog on return
   if (!platform.paused) step(raw);
+  if (warming) {
+    frames++;
+    if (frames === 2) platform.ready();
+    requestAnimationFrame(frame);
+    return;
+  }
   if (w.feed && frames % (r.q === 'low' ? 3 : 2) === 0) r.renderTo(w.feed.rt, w.scene, w.feed.cam, w.feed.screens);
   r.render(w.scene, replay ? replay.camera : intro?.active ? intro.camera : w.camera, raw);
   if (intro?.inset) r.renderInset(w.scene, intro.insetCam, intro.inset);

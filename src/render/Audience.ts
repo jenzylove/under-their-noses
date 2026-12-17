@@ -574,9 +574,13 @@ export class AudienceView {
     // children sit in the kids' seats, grown ups everywhere else
     const kids = models.map((m, k) => (KIDS.has(m.id) ? k : -1)).filter((k) => k >= 0);
     // the magician wears one of the faces; nobody in the house shares it
-    const grown = models.map((m, k) => (KIDS.has(m.id) || m.id === MAGICIAN_FACE ? -1 : k)).filter((k) => k >= 0);
+    // the sceptic and the rival are someone in particular: their faces are theirs alone, or a
+    // seat picked before theirs can take the face and sit beside them as a twin
+    const OWN = new Set(['sceptic', 'linen']);
+    const grown = models.map((m, k) => (KIDS.has(m.id) || m.id === MAGICIAN_FACE || OWN.has(m.id) ? -1 : k)).filter((k) => k >= 0);
     let standing = 0;
     const used = models.map(() => 0);
+    const ownTaken = new Set<string>();
     for (let i = 0; i < n; i++) {
       const person = this.sim.people[i];
       // neighbours differ: a scrambled pick per seat
@@ -584,7 +588,11 @@ export class AudienceView {
       const named = (ids: string[]) => models.map((m, k) => (ids.includes(m.id) ? k : -1)).filter((k) => k >= 0);
       const women = grown.filter((k) => CAST[models[k].id]?.woman);
       const men = grown.filter((k) => !CAST[models[k].id]?.woman);
-      const byType = person.type === 'sceptic' ? named(['sceptic']) : person.type === 'rival' ? named(['linen']) : person.type === 'filmer' ? women : person.type === 'camera' ? men : [];
+      // the first sceptic and the first rival wear their own faces; any more in the house wear the crowd's
+      const own = person.type === 'sceptic' ? 'sceptic' : person.type === 'rival' ? 'linen' : '';
+      const ownFirst = own && !ownTaken.has(own);
+      if (ownFirst) ownTaken.add(own);
+      const byType = ownFirst ? named([own]) : person.type === 'filmer' ? women : person.type === 'camera' ? men : [];
       const pool = byType.length ? byType : person.type === 'kid' && kids.length ? kids : grown.length ? grown : kids;
       // nobody sits next to their twin: the face whose nearest copy is furthest away, then the least used
       const h0 = person.seat.head;
