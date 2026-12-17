@@ -393,10 +393,10 @@ export class World {
     this.audience.beamMaster = c ? smooth(clamp((c.open - 0.55) / 0.45, 0, 1)) : 1;
     // where the hands are, so the beams that matter are shown
     this.audience.focus = [m.show.gripWorld(new THREE.Vector3()), m.secret.gripWorld(new THREE.Vector3()), m.facePos(new THREE.Vector3())];
-    // big houses: the crowd moves at half rate, which halves the GPU uploads
+    // the crowd moves at half rate, which halves the GPU uploads
     this.audDt += dt;
     this.audN++;
-    if (this.sim.size < 90 || this.audN % 2 === 0) { this.audience.update(this.audDt); this.audDt = 0; }
+    if (this.audN % 2 === 0) { this.audience.update(this.audDt); this.audDt = 0; }
     this.gazeLight.master = this.audience.beamMaster;
     this.gazeLight.hidden = this.audience.hidden;
     this.gazeLight.update(dt, this.sim.secretPoint);

@@ -605,7 +605,7 @@ export class AudienceView {
       this.pVar[i] = v;
       // past the first rows nobody sees the fine detail
       const h = person.seat.head;
-      const lo = Math.hypot(h.x, h.z - 0.6) > 5.2 ? 1 : 0;
+      const lo = Math.hypot(h.x, h.z - 0.6) > (this.sim.size > 150 ? 3.4 : 5.2) ? 1 : 0;
       this.pLo[i] = lo;
       this.pSlot[i] = lo ? far[v]++ : near[v]++;
       if (person.seat.standing) standing++;
@@ -632,11 +632,11 @@ export class AudienceView {
       const parts: THREE.BufferGeometry[] = [];
       for (const x of [-0.1, 0.1]) {
         // full trousers that break over the shoe, and a rounded shoe
-        parts.push(new THREE.CylinderGeometry(0.125, 0.09, 1, 14).translate(x * 1.08, -0.5, 0));
-        parts.push(new THREE.SphereGeometry(1, 12, 8).scale(0.07, 0.045, 0.15).translate(x * 1.08, -0.975, 0.06));
+        parts.push(new THREE.CylinderGeometry(0.125, 0.09, 1, 9).translate(x * 1.08, -0.5, 0));
+        parts.push(new THREE.SphereGeometry(1, 8, 6).scale(0.07, 0.045, 0.15).translate(x * 1.08, -0.975, 0.06));
       }
       // a seat for the hips, so the legs meet the coat
-      parts.push(new THREE.CylinderGeometry(0.2, 0.19, 0.12, 14).scale(1, 1, 0.7).translate(0, -0.04, 0));
+      parts.push(new THREE.CylinderGeometry(0.2, 0.19, 0.12, 9).scale(1, 1, 0.7).translate(0, -0.04, 0));
       const g = mergeGeometries(parts.map((q) => q.toNonIndexed()))!;
       this.legs = inst(g, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82 }), n);
       const tones = [0x1d1917, 0x2a2018, 0x1a1e28, 0x34302c, 0x241612];
