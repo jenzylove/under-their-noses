@@ -1,4 +1,5 @@
 {
+  "genre": "simulation-management",
   "leaderboards": [{ "key": "night_takings", "label": "Best night's takings", "order": "desc", "min": 0, "max": 100000 }],
   "achievements": [
     { "id": "first_gasp", "title": "They gasp", "description": "Land a trick so cleanly the whole house gasps." },
